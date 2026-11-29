@@ -102,6 +102,15 @@ h1 .party{color:var(--magenta);text-shadow:0 0 22px rgba(255,194,61,.5),0 5px 0 
 .big.go{align-self:center;min-width:min(320px,90%);background:linear-gradient(135deg,#ffc23d,#ff7a3d);box-shadow:0 6px 0 #a8461a;animation:gopulse .8s ease-in-out infinite alternate}
 @keyframes gopulse{from{transform:scale(1)}to{transform:scale(1.04)}}
 @media (prefers-reduced-motion:reduce){.big.go{animation:none}}
+#scan{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:rgba(36,19,94,.96);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.scan-box{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;width:100%;max-width:420px}
+.scan-box b{font-family:var(--display);font-weight:400;color:var(--gold);font-size:20px}
+.scan-view{position:relative;width:min(80vw,340px);aspect-ratio:1/1;border-radius:20px;overflow:hidden;background:#000;border:3px solid var(--gold)}
+.scan-view video{width:100%;height:100%;object-fit:cover;display:block}
+.scan-frame{position:absolute;inset:18%;border:3px dashed rgba(255,255,255,.85);border-radius:14px;animation:gopulse .8s ease-in-out infinite alternate}
+#scanMsg{font-size:14px;color:var(--ink);min-height:1.4em}
+.scan-box label.big{cursor:pointer}
 h2{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(26px,6vw,40px);color:var(--gold)}
 .demo{width:100%;aspect-ratio:16/9;max-height:38vh;border-radius:20px;overflow:hidden;border:3px solid var(--gold);
   box-shadow:0 0 0 4px rgba(255,255,255,.15),0 10px 30px rgba(0,0,0,.35),0 0 30px rgba(255,61,139,.45);background:#24135e}
@@ -261,14 +270,25 @@ h2{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(26px,6vw,
   </div>
 </div>
 
+<div id="scan" hidden>
+  <div class="scan-box">
+    <b>Vise le QR code de l’autre téléphone</b>
+    <div class="scan-view"><video id="scanVideo" playsinline muted autoplay></video><div class="scan-frame"></div></div>
+    <span id="scanMsg">Ouverture de l’appareil photo…</span>
+    <div class="acts"><label class="big ghost small" for="scanPhoto">Prendre une photo à la place</label><button class="big small" id="bScanCancel">Annuler</button></div>
+    <input type="file" id="scanPhoto" accept="image/*" capture="environment" hidden>
+  </div>
+</div>
+
 <div id="lobby" class="screen">
   <div class="home-in">
     <h2>Deux téléphones</h2>
     <div class="menu"><button class="big" id="bHost">Créer une partie<small>Affiche un QR code à scanner</small></button></div>
     <div class="join"><input id="code" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="big alt" id="bJoin">Rejoindre</button></div>
+    <div class="menu"><button class="big solo" id="bScan">Scanner le QR code<small>Ouvre l’appareil photo pour rejoindre</small></button></div>
     <div class="status" id="lobbyStatus"></div>
     <button class="link" id="bBack">Retour au menu</button>
-    <p class="note">Un joueur crée la partie et affiche un QR code ; l’autre le scanne avec l’appareil photo de son téléphone, et la partie démarre. Ce mode marche sur le site en ligne, pas dans l’aperçu de Claude.</p>
+    <p class="note">Un joueur crée la partie et affiche un QR code. L’autre touche « Scanner le QR code » (ou utilise l’appareil photo de son téléphone), et la partie démarre. Ce mode marche sur le site en ligne, pas dans l’aperçu de Claude.</p>
   </div>
 </div>
 
@@ -2019,6 +2039,48 @@ async function join(){
 }
 $('#bHost').addEventListener('click',host);
 $('#bJoin').addEventListener('click',join);
+// ---------- Scanner un QR code dans l'appli ----------
+let scanStream=null, scanRaf=0, scanDet=null;
+const scanCv=document.createElement('canvas'), scanCtx=scanCv.getContext('2d',{willReadFrequently:true});
+function loadJsQR(){ return new Promise((ok,ko)=>{ if(window.jsQR) return ok(); const sc=document.createElement('script'); sc.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'; sc.onload=()=>ok(); sc.onerror=ko; document.head.appendChild(sc); }); }
+function codeFrom(text){ const m=/#join-([A-Za-z]{4})/.exec(text||'')||/^\s*([A-Za-z]{4})\s*$/.exec(text||''); return m?m[1].toUpperCase():null; }
+function stopScan(){ cancelAnimationFrame(scanRaf); if(scanStream){ scanStream.getTracks().forEach(t=>t.stop()); scanStream=null; } $('#scanVideo').srcObject=null; $('#scan').hidden=true; }
+function scanFound(text){
+  const c=codeFrom(text); if(!c){ $('#scanMsg').textContent='Ce QR code n’est pas une partie Mega Bagarre Party.'; return false; }
+  try{ navigator.vibrate && navigator.vibrate(80); }catch(e){}
+  stopScan(); sfx('pickup'); $('#code').value=c; join(); return true;
+}
+async function decodeSource(src,w,h){
+  if(scanDet){ try{ const r=await scanDet.detect(src); if(r.length) return r[0].rawValue; }catch(e){} }
+  if(window.jsQR){ const k=Math.min(1,640/Math.max(w,h)); scanCv.width=Math.round(w*k); scanCv.height=Math.round(h*k);
+    scanCtx.drawImage(src,0,0,scanCv.width,scanCv.height); const d=scanCtx.getImageData(0,0,scanCv.width,scanCv.height);
+    const r=jsQR(d.data,d.width,d.height,{inversionAttempts:'dontInvert'}); if(r) return r.data; }
+  return null;
+}
+async function startScan(){
+  initAudio(); $('#scan').hidden=false; $('#scanMsg').textContent='Ouverture de l’appareil photo…';
+  try{ if('BarcodeDetector' in window){ const f=await BarcodeDetector.getSupportedFormats(); if(f.includes('qr_code')) scanDet=new BarcodeDetector({formats:['qr_code']}); } }catch(e){}
+  if(!scanDet){ try{ await loadJsQR(); }catch(e){ $('#scanMsg').textContent='Impossible de charger le lecteur de QR code. Vérifie ta connexion Internet.'; return; } }
+  try{
+    scanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+  }catch(e){ $('#scanMsg').textContent='L’appareil photo n’est pas accessible. Autorise-le, ou touche « Prendre une photo à la place ».'; return; }
+  const v=$('#scanVideo'); v.srcObject=scanStream; try{ await v.play(); }catch(e){}
+  $('#scanMsg').textContent='Place le QR code dans le cadre…';
+  let busy=false;
+  const loop=async()=>{ if(!scanStream) return;
+    if(!busy && v.readyState>=2 && v.videoWidth){ busy=true; const t=await decodeSource(v,v.videoWidth,v.videoHeight); busy=false; if(t && scanFound(t)) return; }
+    scanRaf=requestAnimationFrame(loop); };
+  loop();
+}
+$('#bScan').addEventListener('click',startScan);
+$('#bScanCancel').addEventListener('click',stopScan);
+$('#scanPhoto').addEventListener('change',async e=>{
+  const file=e.target.files&&e.target.files[0]; e.target.value=''; if(!file) return;
+  $('#scanMsg').textContent='Lecture de la photo…';
+  try{ if(!scanDet) await loadJsQR(); const img=await createImageBitmap(file); const t=await decodeSource(img,img.width,img.height);
+    if(!t) $('#scanMsg').textContent='Je ne vois pas de QR code sur cette photo. Réessaie de plus près.'; else scanFound(t);
+  }catch(err){ $('#scanMsg').textContent='Je n’arrive pas à lire cette photo.'; }
+});
 $('#code').addEventListener('keydown',e=>{ if(e.key==='Enter') join(); });
 function startOnline(role){
   clearTimeout(connTimer);
