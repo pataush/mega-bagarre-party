@@ -242,7 +242,7 @@ h2{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(26px,6vw,
     <div class="sets">
       <div class="set"><label for="optSound">Sons et bruitages</label><input type="checkbox" class="sw" id="optSound"></div>
       <div class="set"><span class="lab">Volume</span><input type="range" id="volume" min="0" max="100" step="5" aria-label="Volume"></div>
-      <div class="set"><label for="optVoice">Voix qui annonce les coups<small>Utilise la voix française de l’appareil</small></label><input type="checkbox" class="sw" id="optVoice"></div>
+      <div class="set"><label for="optVoice">Commentateurs<small>Le présentateur et le personnage rigolo</small></label><input type="checkbox" class="sw" id="optVoice"></div>
       <div class="set"><label for="optVib">Vibrations<small>Sur les téléphones Android</small></label><input type="checkbox" class="sw" id="optVib"></div>
       <div class="set"><label for="optItems">Cœurs et ballons qui tombent</label><input type="checkbox" class="sw" id="optItems"></div>
       <div class="set"><span class="lab">Ordinateur (mode 1 joueur)</span><div class="seg" data-opt="cpu"><button data-v="facile">Facile</button><button data-v="normal">Normal</button><button data-v="difficile">Difficile</button></div></div>
@@ -367,7 +367,7 @@ const cam = {x:400, w:800};
 function makeFighter(i, cid){
   const C = CHARS[cid];
   return {idx:i, cid, x:i?560:240, tx:null, dir:i?-1:1, hp:SET.hp, max:SET.hp, en:0, state:'idle', t:0, dur:0, hitDone:false, kv:0, flash:0,
-    inputs:[], hist:[], cmb:null, hitIdx:0, walking:false, wk:0, hold:null, tm:C.tm, dm:C.dm, speed:C.speed, scale:C.scale};
+    lowSaid:false, inputs:[], hist:[], cmb:null, hitIdx:0, walking:false, wk:0, hold:null, tm:C.tm, dm:C.dm, speed:C.speed, scale:C.scale};
 }
 
 // ---------- Sons (synthétisés) et voix ----------
@@ -381,6 +381,7 @@ function initAudio(){
       const d=noiseBuf.getChannelData(0); for(let i=0;i<n;i++) d[i]=Math.random()*2-1;
     }
     if(ac.state==='suspended') ac.resume();
+    loadVoices();
   }catch(e){ ac=null; }
 }
 document.addEventListener('pointerdown', initAudio, {capture:true});
@@ -443,6 +444,30 @@ function say(text,pitch=1){
 const FXCOL = {hit:['#ffffff','#ffc23d','#ff7a2a'], dust:['#9aa3ad','#6b737d','#c9b28a'], cloth:['#1e2843','#2b3961','#eef1f7'],
   fire:['#ffc23d','#ff7a2a','#ff4d2a'], volt:['#fff7a0','#ffd23d','#7fe8ff'], petal:['#ffb3cf','#ff7aa8','#ffffff'], shadow:['#7b4bff','#2a1f4a','#c9b3ff'], heart:['#ff4d6d','#ff9eb5','#ffffff']};
 let outbox = [];
+// ---------- Commentateurs (voix enregistrées avec ElevenLabs) ----------
+const FEMALE={lina:1,jade:1};
+const VO_NAMES=['p_start1','p_start2','p_start3',...ORDER_IDS().map(c=>'p_sp_'+c),'p_dodged','p_ko',...ORDER_IDS().map(c=>'p_win_'+c),'p_end1','p_end2','p_end3',
+  'c_hit1','c_hit2','c_hit3','c_hit4','c_big_m','c_big_f','c_combo1','c_combo2','c_combo3','c_combo4','c_miss1','c_miss2','c_miss3','c_miss4',
+  'c_spwarn','c_sphit','c_taunt1','c_taunt2','c_heart','c_ball','c_low1','c_low2','c_low3','c_ko_m','c_ko_f','c_ko2'];
+function ORDER_IDS(){ return ['boss','diego','lina','jade','volt','ombre','brasier','roc']; }
+const voBuf={}; let voLoading=false, voCur=null, lastVoT=-1e9, comboHit=false;
+const pick=a=>a[Math.random()*a.length|0];
+function loadVoices(){
+  if(voLoading||!ac) return; voLoading=true;
+  for(const n of VO_NAMES) fetch('voix/'+n+'.mp3').then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>new Promise((ok,ko)=>ac.decodeAudioData(b,ok,ko))).then(buf=>{ voBuf[n]=buf; }).catch(()=>{});
+}
+function playVo(n,prio){
+  if(!SET.voice||!ac||!voBuf[n]) return;
+  const t=ac.currentTime;
+  if(voCur && voCur.end>t && voCur.prio>prio) return;
+  try{ voCur && voCur.src.stop(); }catch(e){}
+  try{
+    const s=ac.createBufferSource(), g=ac.createGain(); s.buffer=voBuf[n]; g.gain.value=Math.max(.15,SET.volume)*1.2;
+    s.connect(g).connect(ac.destination); s.start(); voCur={src:s,prio,end:t+voBuf[n].duration};
+  }catch(e){}
+}
+// Côté jeu : prio 1 = petite blague (pas plus d'une toutes les 2 s), 2 = important, 3 = annonce du présentateur
+function vo(n,prio=1,delay=0){ if(prio<=1 && now-lastVoT<2200) return; lastVoT=now+delay; fx('vo',n,prio,delay); }
 function fx(...e){ applyFx(e); if(G.net==='host') outbox.push(e); }
 function applyFx(e){
   const [t,...a] = e;
@@ -452,6 +477,7 @@ function applyFx(e){
   else if(t==='shake'){ shake=Math.max(shake,a[0]); if(SET.vibrate && navigator.vibrate){ try{ navigator.vibrate(a[0]>=14?140:35); }catch(e){} } }
   else if(t==='sfx') sfx(a[0],a[1]);
   else if(t==='say') say(a[0],a[1]);
+  else if(t==='vo'){ if(a[2]) setTimeout(()=>playVo(a[0],a[1]),a[2]); else playVo(a[0],a[1]); }
   else if(t==='bubble') bubbles.push({i:a[0],text:a[1],life:1});
 }
 function burst(x,y,n,cols,dust){
@@ -476,6 +502,7 @@ function startMatch(){
   G.phase='fight'; G.mode='intro'; G.modeT=0; G.sp=null; G.sa=null; G.winner=-1; G.paused=false;
   G.items=[]; G.throws=[]; G.itemT=6000+Math.random()*3000;
   cpu={next:now+1600,q:[],spDone:false,lastAtk:null};
+  lastVoT=-1e9; vo(pick(['p_start1','p_start2','p_start3']),3,250);
   parts=[]; floats=[]; rings=[]; bubbles=[]; cam.x=400; cam.w=800;
 }
 function syncPreview(){
@@ -498,13 +525,13 @@ function sim(dt){
   if(G.mode==='fight'||G.mode==='special') cpuTick();
   switch(G.mode){
     case 'intro':
-      if(G.modeT>1400){ G.mode='fight'; G.modeT=0; fx('float',(A.x+B.x)/2,GROUND-175,'COMBAT !','#ffc23d',46); fx('sfx','go'); fx('say','Combat !',1); }
+      if(G.modeT>1400){ G.mode='fight'; G.modeT=0; fx('float',(A.x+B.x)/2,GROUND-175,'COMBAT !','#ffc23d',46); fx('sfx','go'); }
       break;
     case 'fight': updateFighter(A,B,dt); if(G.mode==='fight') updateFighter(B,A,dt); separate(); if(G.mode==='fight') updateItems(dt); break;
     case 'special': A.walking=B.walking=false; if(G.modeT>=G.sp.win) beginSA(false); break;
     case 'sanim': updateSA(dt); break;
     case 'ko': A.walking=B.walking=false; physics(A,dt); physics(B,dt);
-      if(G.modeT>1600){ G.mode='over'; G.modeT=0; fx('say',CHARS[G.P[G.winner].cid].name+' gagne !',1); }
+      if(G.modeT>1600){ G.mode='over'; G.modeT=0; vo('p_win_'+G.P[G.winner].cid,3); vo(pick(['p_end1','p_end2','p_end3']),2,2400); }
       break;
   }
 }
@@ -548,7 +575,7 @@ function updateItems(dt){
         if(it.gone) break;
         if(f.state==='jump' && Math.abs(f.x-it.x)<44 && Math.abs((GROUND-80*f.scale-jumpHeight(f))-it.y)<70){
           it.gone=true; f.hp=Math.min(f.max,f.hp+10);
-          fx('float',f.x,GROUND-170*f.scale,'+10 ❤','#ff7a9a',30); fx('sfx','heal'); fx('burst',it.x,it.y,14,'heart',0);
+          fx('float',f.x,GROUND-170*f.scale,'+10 ❤','#ff7a9a',30); fx('sfx','heal'); fx('burst',it.x,it.y,14,'heart',0); vo('c_heart',2);
         }
       }
     } else {
@@ -559,7 +586,7 @@ function updateItems(dt){
       for(const f of G.P){
         if(it.gone) break;
         if(!f.hold && it.y>GROUND-60 && Math.abs(f.x-it.x)<36 && f.state!=='jump' && f.state!=='down'){
-          it.gone=true; f.hold='ball'; fx('float',f.x,GROUND-150*f.scale,'Ballon ! (Poing pour lancer)','#ffffff',18); fx('sfx','pickup');
+          it.gone=true; f.hold='ball'; fx('float',f.x,GROUND-150*f.scale,'Ballon ! (Poing pour lancer)','#ffffff',18); fx('sfx','pickup'); vo('c_ball',2);
         }
       }
     }
@@ -594,7 +621,7 @@ function press(i,a){
   f.state=a; f.t=0; f.dur=MOVES[a].dur*(a==='taunt'?1:f.tm); f.hitDone=false;
   if(a==='taunt'){
     const L=CHARS[f.cid].lines, line=L[Math.random()*L.length|0];
-    fx('bubble',i,line); fx('say',line,CHARS[f.cid].pitch); fx('sfx','taunt');
+    fx('bubble',i,line); fx('sfx','taunt'); if(Math.random()<.7) vo(pick(['c_taunt1','c_taunt2']),2);
   } else fx('sfx',a==='jump'?'jump':a==='slide'?'slide':a==='dodge'?'dodge':'whoosh');
 }
 function avoids(d,m){
@@ -630,13 +657,13 @@ function tryCombo(f){
 }
 function resolveCombo(a,d,C){
   if(Math.abs(a.x-d.x) > C.reach) return;
-  if(avoids(d,C.cat)){ if(a.hitIdx===1){ fx('float',d.x,GROUND-150*d.scale,'Raté !','#3fd0ff',24); fx('sfx','miss'); } return; }
+  if(avoids(d,C.cat)){ if(a.hitIdx===1){ fx('float',d.x,GROUND-150*d.scale,'Raté !','#3fd0ff',24); fx('sfx','miss'); if(Math.random()<.5) vo(pick(['c_miss1','c_miss2','c_miss3','c_miss4'])); } return; }
   fx('burst',d.x-a.dir*8,GROUND-(C.cat==='low'?20:C.cat==='mid'?60:85)*d.scale,10,CHAR_FX[a.cid],0);
-  hit(a,d,Math.max(1,Math.round(C.dmg*a.dm)),false,C.kb);
+  comboHit=a.hitIdx===C.hits.length; hit(a,d,Math.max(1,Math.round(C.dmg*a.dm)),false,C.kb); comboHit=false;
 }
 function resolve(a,d,m){
   if(Math.abs(a.x-d.x) > MOVES[m].reach) return;
-  if(avoids(d,m)){ fx('float',d.x,GROUND-150*d.scale,'Raté !','#3fd0ff',24); fx('sfx','miss'); return; }
+  if(avoids(d,m)){ fx('float',d.x,GROUND-150*d.scale,'Raté !','#3fd0ff',24); fx('sfx','miss'); if(Math.random()<.35) vo(pick(['c_miss1','c_miss2','c_miss3','c_miss4'])); return; }
   hit(a,d,Math.round(MOVES[m].dmg*a.dm),false);
 }
 function hit(a,d,dmg,big,kb){
@@ -647,12 +674,18 @@ function hit(a,d,dmg,big,kb){
   fx('burst',d.x-a.dir*10,GROUND-80*d.scale,big?30:12,'hit',0);
   fx('shake',big?16:5);
   fx('sfx',big?'big':dmg>=10?'kick':'punch');
-  if(d.hp<=0) ko(a,d);
+  if(d.hp<=0){ ko(a,d); return; }
+  if(!big){
+    if(comboHit){ if(Math.random()<.55) vo(pick(['c_combo1','c_combo2','c_combo3','c_combo4'])); }
+    else if(dmg>=10 && Math.random()<.4) vo(FEMALE[d.cid]?'c_big_f':'c_big_m');
+    else if(Math.random()<.22) vo(pick(['c_hit1','c_hit2','c_hit3','c_hit4']));
+  }
+  if(!d.lowSaid && d.hp/d.max<=.25){ d.lowSaid=true; vo(pick(['c_low1','c_low2','c_low3']),2,big?2200:0); }
 }
 function ko(w,l){
   G.mode='ko'; G.modeT=0; G.winner=w.idx;
   l.state='down'; l.t=0; l.dur=1; l.kv=w.dir*520; w.state='win'; w.t=0; w.dur=1;
-  fx('shake',22); fx('float',(w.x+l.x)/2,GROUND-190,'K.O. !','#ff4d5e',60); fx('sfx','ko'); fx('sfx','cheer'); fx('say','K.O. !',.9);
+  fx('shake',22); fx('float',(w.x+l.x)/2,GROUND-190,'K.O. !','#ff4d5e',60); fx('sfx','ko'); fx('sfx','cheer'); vo('p_ko',3); vo(Math.random()<.65?(FEMALE[l.cid]?'c_ko_f':'c_ko_m'):'c_ko2',2,1650);
 }
 // ---------- Ordinateur (mode 1 joueur) ----------
 const CPU={facile:{react:800,reflex:140,dodge:.15,atk:.5,def:.2,gap:230},normal:{react:480,reflex:70,dodge:.4,atk:.7,def:.55,gap:170},difficile:{react:260,reflex:25,dodge:.65,atk:.85,def:.88,gap:120}};
@@ -693,7 +726,7 @@ function startSpecial(f){
   f.en=0; [f,d].forEach(x=>{ x.state='idle'; x.t=0; x.kv=0; x.walking=false; });
   const nm=CHARS[f.cid].special;
   fx('float',f.x,GROUND-185*f.scale,nm.toUpperCase()+' !','#ffc23d',26);
-  fx('sfx','charge'); fx('say',nm+' !',CHARS[f.cid].pitch);
+  fx('sfx','charge'); vo('p_sp_'+f.cid,3);
 }
 function specialInput(a){
   const sp=G.sp;
@@ -718,11 +751,12 @@ function updateSA(dt){
       const x=A.x+A.dir*saPose(A).dx;
       fx('ring',x,20,1); fx('ring',x,5,1.3); fx('burst',x,GROUND-4,26,'dust',1); fx('shake',18); fx('sfx','quake');
     }
-    if(sa.dodged){ fx('float',D.x,GROUND-165,'ESQUIVÉ !','#3fd0ff',40); fx('sfx','dodge'); fx('say','Esquivé !',CHARS[D.cid].pitch); }
+    if(sa.dodged){ fx('float',D.x,GROUND-165,'ESQUIVÉ !','#3fd0ff',40); fx('sfx','dodge'); vo('p_dodged',3); }
     else {
       const extra={boss:['cloth',100],diego:['fire',62],lina:['volt',110],jade:['petal',70],volt:['volt',80],ombre:['shadow',80]}[A.cid];
       if(extra) fx('burst',D.x,GROUND-extra[1]*D.scale,22,extra[0],0);
       hit(A,D,C.sdmg,true);
+      if(G.mode!=='ko') vo('c_sphit',2,900);
     }
   }
   if(G.mode==='sanim' && sa.t>=C.sdur){ G.mode='fight'; G.modeT=0; G.sa=null; }
@@ -1715,7 +1749,7 @@ function input(idx,a){
 function pickFor(idx,c){ if(G.net==='guest'){ send({ty:'pick',c}); return; } pickChar(idx,c); }
 function pickChar(idx,c){
   if(G.phase!=='select' || !CHARS[c] || G.picks[1-idx]===c) return;
-  G.picks[idx]=c; G.selT=0; fx('sfx','select'); fx('say',CHARS[c].name,CHARS[c].pitch);
+  G.picks[idx]=c; G.selT=0; fx('sfx','select');
   if(G.layout==='solo' && idx===0){ const opts=ORDER.filter(x=>x!==c); if(!G.picks[1]||G.picks[1]===c) G.picks[1]=opts[Math.random()*opts.length|0]; }
 }
 function stageFor(s){ if(G.net==='guest'){ send({ty:'stage',s}); return; } setStagePick(s); }
@@ -1900,7 +1934,7 @@ $('#bCombos').addEventListener('click',()=>{ G.screen='combos'; });
 $('#bCombBack').addEventListener('click',()=>{ G.screen='home'; });
 $('#bSetBack').addEventListener('click',()=>{ G.screen='home'; });
 for(const [id,key] of [['optSound','sound'],['optVoice','voice'],['optVib','vibrate'],['optItems','items']])
-  $('#'+id).addEventListener('change',e=>{ SET[key]=e.target.checked; saveSet(); syncSettingsUI(); if(key==='sound'&&SET.sound){ initAudio(); sfx('select'); } if(key==='voice'&&SET.voice) say('La voix est activée',1); if(key==='vibrate'&&SET.vibrate&&navigator.vibrate){ try{navigator.vibrate(60);}catch(e){} } });
+  $('#'+id).addEventListener('change',e=>{ SET[key]=e.target.checked; saveSet(); syncSettingsUI(); if(key==='sound'&&SET.sound){ initAudio(); sfx('select'); } if(key==='voice'&&SET.voice){ initAudio(); setTimeout(()=>playVo('p_start2',3),300); } if(key==='vibrate'&&SET.vibrate&&navigator.vibrate){ try{navigator.vibrate(60);}catch(e){} } });
 $('#volume').addEventListener('input',e=>{ SET.volume=e.target.value/100; saveSet(); });
 $('#volume').addEventListener('change',()=>{ initAudio(); sfx('punch'); });
 document.querySelectorAll('#settings .seg').forEach(sg=>sg.addEventListener('click',e=>{
