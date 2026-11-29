@@ -1402,31 +1402,48 @@ function drawBubble(f,text,life){
   fillStroke('#ffffff',2); ctx.fillStyle='#1a1530'; ctx.fillText(text,x,y+1); ctx.restore();
 }
 
+let VW=0, VH=0;   // taille de la vue en cours (l'arène entière, ou une moitié en face à face)
 function screenText(text,size,col,yFrac){
-  const fs=Math.round(Math.min(size,cw*.085));
+  const fs=Math.round(Math.min(size,VW*.085,VH*.14));
   ctx.font=`${fs}px Bungee, Impact, sans-serif`; ctx.textAlign='center'; ctx.textBaseline='middle';
   ctx.lineWidth=fs/6; ctx.strokeStyle='#0a0920'; ctx.fillStyle=col;
-  const copies = (G.net||G.layout!=='face') ? [[ch*yFrac,0]] : [[ch*yFrac,0],[ch*(1-yFrac),Math.PI]];
-  for(const [yy,rot] of copies){ ctx.save(); ctx.translate(cw/2,yy); ctx.rotate(rot); ctx.strokeText(text,0,0); ctx.fillText(text,0,0); ctx.restore(); }
+  ctx.strokeText(text,VW/2,VH*yFrac); ctx.fillText(text,VW/2,VH*yFrac);
 }
+function mirrored(){ return !G.net && G.layout==='face'; }
 
 function draw(){
   const S=getStage(G.stage);
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.fillStyle=S.top; ctx.fillRect(0,0,cw,ch);
   if(!cw||!ch) return;
+  const mir=mirrored(), h=mir?ch/2:ch;
   const F=G.P.filter(Boolean);
   let tx=400, tw=800;
-  if(F.length===2 && G.phase==='fight'){ const narrow=cw/ch<.8; tx=(F[0].x+F[1].x)/2; tw=Math.max(narrow?300:430,Math.min(800,Math.abs(F[0].x-F[1].x)+(narrow?210:330))); }
+  if(F.length===2 && G.phase==='fight'){ const narrow=cw/h<.8; tx=(F[0].x+F[1].x)/2; tw=Math.max(narrow?300:430,Math.min(800,Math.abs(F[0].x-F[1].x)+(narrow?210:330))); }
   cam.x+=(tx-cam.x)*.08; cam.w+=(tw-cam.w)*.06;
-  const s=Math.min(cw/cam.w, ch/250);
-  const half=cw/s/2, cx=Math.max(STG.x0+half,Math.min(STG.x0+STG.w-half,cam.x));
-  const ox=cw/2-cx*s, oy=ch-(GROUND+34)*s;
-  const shx=(Math.random()-.5)*shake*s, shy=(Math.random()-.5)*shake*s;
-  const world=()=>ctx.setTransform(dpr*s,0,0,dpr*s,dpr*(ox+shx),dpr*(oy+shy));
+  const jx=(Math.random()-.5)*shake, jy=(Math.random()-.5)*shake;
+  if(mir){
+    // Arène en miroir : la moitié du bas pour le joueur 1, la moitié du haut retournée pour le joueur 2
+    scene(S,[dpr,0,0,dpr,0,dpr*h],cw,h,jx,jy);
+    scene(S,[-dpr,0,0,-dpr,dpr*cw,dpr*h],cw,h,jx,jy);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    const g=ctx.createLinearGradient(0,h-3,0,h+3); g.addColorStop(0,'rgba(255,194,61,0)'); g.addColorStop(.5,'rgba(255,194,61,.9)'); g.addColorStop(1,'rgba(255,194,61,0)');
+    ctx.fillStyle=g; ctx.fillRect(0,h-3,cw,6);
+  } else scene(S,[dpr,0,0,dpr,0,0],cw,ch,jx,jy);
+}
+function scene(S,base,w,h,jx,jy){
+  VW=w; VH=h;
+  const screen=()=>ctx.setTransform(base[0],base[1],base[2],base[3],base[4],base[5]);
+  screen(); ctx.save(); ctx.beginPath(); ctx.rect(0,0,w,h); ctx.clip();
+  ctx.fillStyle=S.top; ctx.fillRect(0,0,w,h);
+  const s=Math.min(w/cam.w, h/250);
+  const half=w/s/2, cx=Math.max(STG.x0+half,Math.min(STG.x0+STG.w-half,cam.x));
+  const ox=w/2-cx*s+jx*s, oy=h-(GROUND+34)*s+jy*s;
+  const world=()=>{ screen(); ctx.translate(ox,oy); ctx.scale(s,s); };
   world();
   S.back();
   for(const r of rings){ ctx.strokeStyle=`rgba(201,178,138,${Math.max(0,r.life)})`; ctx.lineWidth=5; ctx.beginPath(); ctx.ellipse(r.x,GROUND,r.r,r.r*.18,0,0,Math.PI*2); ctx.stroke(); }
+  const F=G.P.filter(Boolean);
   if(G.phase==='fight'){
     for(const it of G.items){
       if(it.k==='heart') drawHeart(it.x,it.y+Math.sin(now/250)*4,1+Math.sin(now/180)*.08);
@@ -1461,19 +1478,20 @@ function draw(){
     ctx.fillStyle='#3fd0ff'; ctx.beginPath(); ctx.moveTo(f.x-6,yy); ctx.lineTo(f.x+6,yy); ctx.lineTo(f.x,yy+8); ctx.closePath(); ctx.fill();
     ctx.font='13px Bungee, Impact, sans-serif'; ctx.textAlign='center'; ctx.fillText('TOI',f.x,yy-9);
   }
-  ctx.setTransform(dpr,0,0,dpr,0,0);
+  screen();
   if(G.phase==='fight'){
     if(G.mode==='special' && G.sp){
-      ctx.fillStyle='rgba(8,6,20,.5)'; ctx.fillRect(0,0,cw,ch);
-      world(); drawFighter(G.P[G.sp.a]); ctx.setTransform(dpr,0,0,dpr,0,0);
-      screenText('COUP SPÉCIAL !',40+Math.sin(now/70)*2,'#ffc23d',(G.net||G.layout!=='face')?.3:.66);
-      const left=Math.max(0,G.sp.win-G.modeT), bw=Math.min(300,cw*.6);
-      ctx.fillStyle='#3a3160'; ctx.fillRect(cw/2-bw/2,ch*.5-4,bw,8);
-      ctx.fillStyle='#ffc23d'; ctx.fillRect(cw/2-bw/2,ch*.5-4,bw*left/G.sp.win,8);
+      ctx.fillStyle='rgba(8,6,20,.5)'; ctx.fillRect(0,0,w,h);
+      world(); drawFighter(G.P[G.sp.a]); screen();
+      screenText('COUP SPÉCIAL !',40+Math.sin(now/70)*2,'#ffc23d',.28);
+      const left=Math.max(0,G.sp.win-G.modeT), bw=Math.min(300,w*.6);
+      ctx.fillStyle='#3a3160'; ctx.fillRect(w/2-bw/2,h*.44-4,bw,8);
+      ctx.fillStyle='#ffc23d'; ctx.fillRect(w/2-bw/2,h*.44-4,bw*left/G.sp.win,8);
     }
-    if(G.mode==='intro') screenText(G.modeT<700?STAGE_INFO[G.stage].name.toUpperCase():'PRÊTS ?',44,'#ffc23d',(G.net||G.layout!=='face')?.32:.68);
-    if(G.mode==='over' && G.winner>=0) screenText(CHARS[G.P[G.winner].cid].name.toUpperCase()+' GAGNE !',40,'#ffc23d',(G.net||G.layout!=='face')?.32:.68);
+    if(G.mode==='intro') screenText(G.modeT<700?STAGE_INFO[G.stage].name.toUpperCase():'PRÊTS ?',44,'#ffc23d',.32);
+    if(G.mode==='over' && G.winner>=0) screenText(CHARS[G.P[G.winner].cid].name.toUpperCase()+' GAGNE !',40,'#ffc23d',.32);
   }
+  ctx.restore();
 }
 
 // ---------- Interface ----------
@@ -1567,6 +1585,7 @@ function updatePicker(p,idx){
       : mine&&other ? 'C’est parti !' : mine ? 'Prêt ! On attend l’autre joueur…' : 'Touche un personnage';
     p.cards.forEach(b=>{ b.classList.toggle('sel',b.dataset.c===mine); b.classList.toggle('taken',b.dataset.c===other); });
     p.stg.forEach(b=>b.classList.toggle('sel',b.dataset.s===G.stagePick));
+    p.el.querySelector('.stages').hidden = idx!==0;
   });
 }
 function updateHudOn(){
@@ -1708,7 +1727,6 @@ function onData(m){
   if(G.net==='host'){
     if(m.ty==='in' && ACTIONS.some(a=>a[0]===m.a)) press(1,m.a);
     else if(m.ty==='pick') pickChar(1,m.c);
-    else if(m.ty==='stage') setStagePick(m.s);
     else if(m.ty==='req' && (m.a==='rematch'||m.a==='chars')) doReq(m.a);
     else if(m.ty==='pause') setPause(!!m.v);
   } else if(G.net==='guest' && m.ty==='s') applySnap(m);
