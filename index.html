@@ -257,11 +257,11 @@ h2{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(26px,6vw,
 <div id="lobby" class="screen">
   <div class="home-in">
     <h2>Deux téléphones</h2>
-    <div class="menu"><button class="big" id="bHost">Créer une partie<small>Tu donnes le code à l'autre joueur</small></button></div>
+    <div class="menu"><button class="big" id="bHost">Créer une partie<small>Affiche un QR code à scanner</small></button></div>
     <div class="join"><input id="code" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="big alt" id="bJoin">Rejoindre</button></div>
     <div class="status" id="lobbyStatus"></div>
     <button class="link" id="bBack">Retour au menu</button>
-    <p class="note">Ce mode marche quand le jeu est en ligne, par exemple sur GitHub Pages. Dans l'aperçu de Claude, joue en mode tablette.</p>
+    <p class="note">Un joueur crée la partie et affiche un QR code ; l’autre le scanne avec l’appareil photo de son téléphone, et la partie démarre. Ce mode marche sur le site en ligne, pas dans l’aperçu de Claude.</p>
   </div>
 </div>
 
@@ -1789,6 +1789,40 @@ addEventListener('keydown',e=>{
 });
 document.addEventListener('contextmenu',e=>{ if(G.screen==='game') e.preventDefault(); });
 
+// ---------- QR code (version 4, niveau M, jusqu'à 62 caractères) ----------
+function qrMatrix(text){
+  const SIZE=33, data=new TextEncoder().encode(text); if(data.length>62) return null;
+  const mul=(x,y)=>{ let z=0; for(let i=7;i>=0;i--){ z=(z<<1)^((z>>>7)*0x11D); z^=((y>>>i)&1)*x; } return z&255; };
+  const div=(()=>{ const r=new Array(17).fill(0).concat([1]); let root=1; for(let i=0;i<18;i++){ for(let j=0;j<r.length;j++){ r[j]=mul(r[j],root); if(j+1<r.length) r[j]^=r[j+1]; } root=mul(root,2); } return r; })();
+  const rem=d=>{ const res=new Array(div.length).fill(0); for(const b of d){ const f=b^res.shift(); res.push(0); div.forEach((c,i)=>res[i]^=mul(c,f)); } return res; };
+  const bits=[]; const put=(v,n)=>{ for(let i=n-1;i>=0;i--) bits.push((v>>>i)&1); };
+  put(4,4); put(data.length,8); data.forEach(b=>put(b,8)); put(0,Math.min(4,512-bits.length)); put(0,(8-bits.length%8)%8);
+  const cw=[]; for(let i=0;i<bits.length;i+=8) cw.push(parseInt(bits.slice(i,i+8).join(''),2));
+  for(let k=0;cw.length<64;k++) cw.push(k%2?0x11:0xEC);
+  const blocks=[cw.slice(0,32),cw.slice(32)], ecs=blocks.map(rem), fin=[];
+  for(let i=0;i<32;i++) blocks.forEach(b=>fin.push(b[i])); for(let i=0;i<18;i++) ecs.forEach(e=>fin.push(e[i]));
+  const M=[...Array(SIZE)].map(()=>new Array(SIZE).fill(false)), F=[...Array(SIZE)].map(()=>new Array(SIZE).fill(false));
+  const setf=(x,y,d)=>{ M[y][x]=d; F[y][x]=true; };
+  for(let i=0;i<SIZE;i++){ setf(6,i,i%2===0); setf(i,6,i%2===0); }
+  const finder=(cx,cy)=>{ for(let dy=-4;dy<=4;dy++) for(let dx=-4;dx<=4;dx++){ const x=cx+dx,y=cy+dy; if(x>=0&&x<SIZE&&y>=0&&y<SIZE){ const d=Math.max(Math.abs(dx),Math.abs(dy)); setf(x,y,d!==2&&d!==4); } } };
+  finder(3,3); finder(SIZE-4,3); finder(3,SIZE-4);
+  for(let dy=-2;dy<=2;dy++) for(let dx=-2;dx<=2;dx++) setf(26+dx,26+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1);
+  let r=0; for(let i=0;i<10;i++) r=(r<<1)^((r>>>9)*0x537);
+  const fb=((0<<10)|r)^0x5412, gb=i=>((fb>>>i)&1)===1;
+  for(let i=0;i<6;i++) setf(8,i,gb(i)); setf(8,7,gb(6)); setf(8,8,gb(7)); setf(7,8,gb(8));
+  for(let i=9;i<15;i++) setf(14-i,8,gb(i)); for(let i=0;i<8;i++) setf(SIZE-1-i,8,gb(i)); for(let i=8;i<15;i++) setf(8,SIZE-15+i,gb(i)); setf(8,SIZE-8,true);
+  const all=[]; fin.forEach(b=>{ for(let i=7;i>=0;i--) all.push((b>>>i)&1); });
+  let i=0; for(let right=SIZE-1;right>=1;right-=2){ if(right===6) right=5;
+    for(let v=0;v<SIZE;v++) for(let j=0;j<2;j++){ const x=right-j, up=((right+1)&2)===0, y=up?SIZE-1-v:v; if(!F[y][x]&&i<all.length){ M[y][x]=all[i]===1; i++; } } }
+  for(let y=0;y<SIZE;y++) for(let x=0;x<SIZE;x++) if(!F[y][x]&&(x+y)%2===0) M[y][x]=!M[y][x];
+  return M;
+}
+function qrSvg(text,px){
+  const M=qrMatrix(text); if(!M) return ''; const n=M.length; let d='';
+  for(let y=0;y<n;y++) for(let x=0;x<n;x++) if(M[y][x]) d+=`M${x} ${y}h1v1h-1z`;
+  return `<svg viewBox="-4 -4 ${n+8} ${n+8}" width="${px}" height="${px}" role="img" aria-label="QR code pour rejoindre la partie" style="display:block;margin:10px auto;border-radius:12px"><rect x="-4" y="-4" width="${n+8}" height="${n+8}" fill="#fff"/><path d="${d}" fill="#0a0920"/></svg>`;
+}
+
 // ---------- Mode deux téléphones (PeerJS) ----------
 let peer=null, conn=null, sendT=0, connTimer=0;
 const PREFIX='duel-au-stade-';
@@ -1813,7 +1847,9 @@ async function host(){
   const code=randCode();
   try{ peer=new Peer(PREFIX+code.toLowerCase(),{debug:0}); }catch(e){ lobbyStatus(OFFLINE_MSG); return; }
   armTimeout();
-  peer.on('open',()=>{ clearTimeout(connTimer); lobbyStatus(`Donne ce code à l'autre joueur :<b>${code}</b>On attend qu'il rejoigne…`); });
+  peer.on('open',()=>{ clearTimeout(connTimer);
+    const base=onSite ? location.origin+location.pathname : SITE;
+    lobbyStatus(`L’autre joueur scanne ce QR code avec l’appareil photo de son téléphone :${qrSvg(base+'#join-'+code,210)}ou tape le code <b>${code}</b>On attend qu’il rejoigne…`); });
   peer.on('connection',c=>{
     if(conn){ c.close(); return; }
     conn=c;
@@ -1941,6 +1977,14 @@ document.querySelectorAll('#settings .seg').forEach(sg=>sg.addEventListener('cli
   const b=e.target.closest('button'); if(!b) return; const k=sg.dataset.opt; SET[k]= k==='hp' ? +b.dataset.v : b.dataset.v; saveSet(); syncSettingsUI(); sfx('select');
 }));
 renderInstall();
+
+// Arrivée par le QR code d'invitation (#join-ABCD) : on rejoint la partie tout de suite
+(function(){
+  const m=/^#join-([A-Za-z]{4})$/.exec(location.hash);
+  if(!m) return;
+  try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){}
+  G.screen='lobby'; $('#code').value=m[1].toUpperCase(); lobbyStatus('Connexion à la partie…'); setTimeout(join,300);
+})();
 
 // ---------- Boucle ----------
 function frame(ts){
