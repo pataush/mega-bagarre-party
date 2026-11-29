@@ -103,10 +103,9 @@ h1 .party{color:var(--magenta);text-shadow:0 0 22px rgba(255,194,61,.5),0 5px 0 
 @keyframes gopulse{from{transform:scale(1)}to{transform:scale(1.04)}}
 @media (prefers-reduced-motion:reduce){.big.go{animation:none}}
 h2{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(26px,6vw,40px);color:var(--gold)}
-.roster{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:100%}
-.roster figure{margin:0;display:flex;flex-direction:column;gap:4px;align-items:center;min-width:0}
-.roster .pc{width:100%;height:clamp(74px,16vw,118px);border-radius:12px}
-.roster figcaption{font-family:var(--display);font-size:clamp(9px,2.2vw,13px)}
+.demo{width:100%;aspect-ratio:16/9;max-height:38vh;border-radius:20px;overflow:hidden;border:3px solid var(--gold);
+  box-shadow:0 0 0 4px rgba(255,255,255,.15),0 10px 30px rgba(0,0,0,.35),0 0 30px rgba(255,61,139,.45);background:#24135e}
+.demo canvas{display:block;width:100%;height:100%}
 .menu{display:flex;flex-direction:column;gap:14px;width:100%;max-width:420px}
 .big{font-family:var(--display);font-size:clamp(16px,4vw,21px);color:#1a0f00;background:var(--gold);border:0;border-radius:16px;
   padding:14px 18px;display:flex;flex-direction:column;align-items:center;gap:4px;box-shadow:0 6px 0 #9a6a00;cursor:pointer}
@@ -203,11 +202,15 @@ h2{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(26px,6vw,
 .c-ombre{background:linear-gradient(to bottom,#7a5ad0,#3a2a80)}
 .c-brasier{background:linear-gradient(to bottom,#ff7a3d,#b83a1a)}
 .c-roc{background:linear-gradient(to bottom,#8a98b0,#4a5468)}
-.stages{display:flex;gap:6px;align-items:center;max-width:780px;width:100%;margin:0 auto}
-.stl{font-family:var(--display);font-size:11px;color:var(--muted);flex:none}
-.stg{flex:1;min-width:0;height:28px;border-radius:9px;border:2px solid transparent;font-family:var(--display);font-size:clamp(8px,1.9vw,11px);
-  color:#fff;text-shadow:0 1px 2px #000,0 0 6px #000;cursor:pointer;padding:0 2px}
-.stg.sel{border-color:var(--gold);box-shadow:0 0 12px rgba(255,194,61,.45)}
+.stages{display:flex;gap:8px;align-items:flex-end;max-width:780px;width:100%;margin:0 auto;padding-top:4px}
+.stl{font-family:var(--display);font-size:12px;color:var(--gold);flex:none;align-self:center;writing-mode:vertical-rl;transform:rotate(180deg);letter-spacing:.08em}
+.stg{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 4px 5px;border-radius:14px;
+  border:3px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;cursor:pointer;transition:transform .18s,box-shadow .18s,border-color .18s}
+.stg .sc{width:100%;height:clamp(34px,7.5vh,70px);border-radius:9px;display:block}
+.stg span{font-family:var(--display);font-size:clamp(8px,1.8vw,12px);text-shadow:0 2px 0 rgba(0,0,0,.35)}
+.stg:hover{transform:translateY(-2px)}
+.stg.sel{border-color:var(--gold);background:rgba(255,194,61,.25);transform:translateY(-4px) scale(1.07);box-shadow:0 0 18px rgba(255,194,61,.7)}
+.stg.sel span{color:var(--gold)}
 @media (prefers-reduced-motion:reduce){.bar.en.full i{animation:none}}
 </style>
 </head>
@@ -218,7 +221,7 @@ h2{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(26px,6vw,
   <div class="home-in">
     <p class="eyebrow">Jeu de bagarre à deux</p>
     <h1>Mega Bagarre<br><span class="party">Party</span></h1>
-    <div class="roster" id="roster"></div>
+    <div class="demo"><canvas id="demoCv" aria-label="Démo : des combats au hasard"></canvas></div>
     <div class="menu">
       <button class="big solo" id="bSolo">1 joueur<small>Contre l’ordinateur</small></button>
       <div class="menu-row"><button class="big" id="bSide">Côte à côte<small>Tablette à l’horizontale</small></button><button class="big" id="bLocal">Face à face<small>Tablette posée à plat</small></button></div>
@@ -931,7 +934,7 @@ const stageCache={};
 function getStage(id){ if(!stageCache[id]) stageCache[id]=BUILD[id](); return stageCache[id]; }
 function newLayer(x0,y0,w,h){
   const c=document.createElement('canvas'); c.width=Math.round(w*STG.R); c.height=Math.round(h*STG.R);
-  const g=c.getContext('2d'); g.scale(STG.R,STG.R); g.translate(-x0,-y0); return {c,g,x0,y0,w,h};
+  const g=c.getContext('2d'); g.scale(STG.R,STG.R); g.translate(-x0,-y0); return {c,g,x0,y0,w,h,R:STG.R};
 }
 function seeded(s){ return ()=>(s=(s*16807)%2147483647)/2147483647; }
 function vgrad(g,y0,y1,stops){ const gr=g.createLinearGradient(0,y0,0,y1); stops.forEach((c,i)=>gr.addColorStop(i/(stops.length-1),c)); return gr; }
@@ -1007,7 +1010,7 @@ const BUILD = {
         for(let x=STG.x0;x<STG.x0+STG.w;x+=sw){
           const ola=Math.pow(Math.max(0,Math.sin(now/650-x/150)),6)*9;
           const jump=ex*Math.abs(Math.sin(now/95+x*.7))*6;
-          ctx.drawImage(C.c,(x-STG.x0)*STG.R,0,sw*STG.R+1,C.c.height,x,-90-ola-jump,sw+.8,310);
+          ctx.drawImage(C.c,(x-STG.x0)*C.R,0,sw*C.R+1,C.c.height,x,-90-ola-jump,sw+.8,310);
         }
         for(const f of flashes){ ctx.globalAlpha=f.life; ctx.fillStyle='#fff'; const yy=standTop(f.x)+20+((f.x*7)%120); ctx.fillRect(f.x-1.5,yy-1.5,3,3); }
         ctx.globalAlpha=1;
@@ -1695,22 +1698,105 @@ buildPanel(slots.A,KEYSETS[0]); buildPanel(slots.B,KEYSETS[1]);
 
 const portraits=[];
 const PFAKE={}; ORDER.forEach((c,i)=>PFAKE[c]={idx:i,cid:c,x:0,dir:1,state:'idle',t:0,dur:0,en:0,flash:0,scale:CHARS[c].scale,walking:false,wk:0,hold:null});
-$('#roster').innerHTML=ORDER.map(c=>`<figure><canvas class="pc c-${c}"></canvas><figcaption>${CHARS[c].name}</figcaption></figure>`).join('');
-$('#roster').querySelectorAll('canvas').forEach((el,i)=>portraits.push({cv:el,cid:ORDER[i]}));
+// ---------- Démo de l'écran d'accueil : des combats au hasard qui défilent ----------
+const demoCv=$('#demoCv');
+const demo={A:null,B:null,stage:'stade',next:600,swap:0,cap:'',capCol:'#ffc23d',capT:0,parts:[],pend:[],fade:1};
+function demoPair(){
+  const a=ORDER[Math.random()*ORDER.length|0]; let b; do b=ORDER[Math.random()*ORDER.length|0]; while(b===a);
+  demo.A=makeFighter(0,a); demo.B=makeFighter(1,b); demo.A.x=330; demo.B.x=470;
+  demo.stage=STAGE_IDS[Math.random()*4|0]; demo.swap=9000; demo.next=900; demo.pend=[]; demo.parts=[]; demo.fade=0;
+  demo.cap=CHARS[a].name+' contre '+CHARS[b].name; demo.capCol='#ffffff'; demo.capT=1800;
+}
+function demoBurst(x,y,cols,n){ for(let i=0;i<n;i++){ const a=Math.random()*Math.PI*2, v=120+Math.random()*220; demo.parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1,col:cols[i%cols.length],size:3+Math.random()*4}); } }
+function demoAct(){
+  const atk=Math.random()<.5?demo.A:demo.B, def=atk===demo.A?demo.B:demo.A;
+  let hitAt=0, cat='high';
+  const r=Math.random();
+  if(r<.5){ const i=Math.random()*COMBOS.length|0, C=COMBOS[i];
+    atk.state='combo'; atk.cmb=C.id; atk.t=0; atk.dur=C.dur*atk.tm; hitAt=C.hits[0]*atk.tm; cat=C.cat;
+    demo.cap=COMBO_NAMES[atk.cid][i]+' !'; demo.capCol='#ffc23d'; demo.capT=1300;
+  } else if(r<.62){ atk.state='taunt'; atk.t=0; atk.dur=1100; const L=CHARS[atk.cid].lines; demo.cap='« '+L[Math.random()*L.length|0]+' »'; demo.capCol='#ffffff'; demo.capT=1300; }
+  else { const m=['punch','kick','slide','jump'][Math.random()*4|0]; atk.state=m; atk.t=0; atk.dur=MOVES[m].dur*atk.tm; hitAt=MOVES[m].hit?MOVES[m].hit*atk.tm:0; cat=m==='kick'?'mid':m==='slide'?'low':'high'; }
+  if(hitAt){
+    if(Math.random()<.35){ const d=cat==='low'?'jump':'dodge'; def.state=d; def.t=0; def.dur=MOVES[d].dur*def.tm; demo.pend.push({at:hitAt,miss:true}); }
+    else demo.pend.push({at:hitAt,atk,def});
+  }
+  demo.next=Math.max(atk.dur,700)+250+Math.random()*450;
+}
+function demoTick(dt){
+  if(!demo.A) demoPair();
+  demo.fade=Math.min(1,demo.fade+dt/400); demo.swap-=dt; if(demo.swap<=0) demoPair();
+  for(const f of [demo.A,demo.B]){
+    if(f.state!=='idle'){ f.t+=dt; if(f.t>=f.dur){ f.state='idle'; f.cmb=null; } }
+    f.flash=Math.max(0,f.flash-dt/180); f.x+=f.kv*dt/1000; f.kv*=Math.pow(.01,dt/1000);
+    if(f.state==='idle'){ const home=f.idx?470:330; f.x+=(home-f.x)*Math.min(1,dt/300); }
+  }
+  for(const p of demo.pend){ p.at-=dt; if(p.at<=0 && !p.done){ p.done=true;
+    if(p.miss){ demo.cap='Raté !'; demo.capCol='#3fd0ff'; demo.capT=700; }
+    else { const d=p.def; d.state='hurt'; d.t=0; d.dur=MOVES.hurt.dur; d.flash=1; d.kv=p.atk.dir*200;
+      demoBurst(d.x-p.atk.dir*10,GROUND-80*d.scale,FXCOL[CHAR_FX[p.atk.cid]].concat(['#ffffff']),12); } } }
+  demo.pend=demo.pend.filter(p=>!p.done);
+  for(const p of demo.parts){ p.x+=p.vx*dt/1000; p.y+=p.vy*dt/1000; p.vy+=300*dt/1000; p.life-=dt/600; }
+  demo.parts=demo.parts.filter(p=>p.life>0);
+  demo.capT-=dt; demo.next-=dt; if(demo.next<=0) demoAct();
+  getStage(demo.stage).tick(dt);
+}
+function demoDraw(){
+  const w=demoCv.clientWidth, h=demoCv.clientHeight; if(!w||!h) return;
+  const W=Math.round(w*dpr), H=Math.round(h*dpr); if(demoCv.width!==W||demoCv.height!==H){ demoCv.width=W; demoCv.height=H; }
+  const save=ctx; ctx=demoCv.getContext('2d');
+  const S=getStage(demo.stage), k=Math.min(h/300, w/420);
+  ctx.setTransform(dpr,0,0,dpr,0,0); ctx.fillStyle=S.top; ctx.fillRect(0,0,w,h);
+  ctx.setTransform(dpr*k,0,0,dpr*k,dpr*(w/2-400*k),dpr*(h-(GROUND+26)*k));
+  S.back();
+  for(const f of [demo.B,demo.A]) if(f) drawFighter(f);
+  for(const p of demo.parts){ ctx.globalAlpha=Math.max(0,p.life); ctx.fillStyle=p.col; ctx.beginPath(); ctx.arc(p.x,p.y,p.size,0,Math.PI*2); ctx.fill(); }
+  ctx.globalAlpha=1; S.front();
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  if(demo.capT>0 && demo.cap){
+    const fs=Math.round(Math.min(30,w*.06)); ctx.globalAlpha=Math.min(1,demo.capT/250);
+    ctx.font=`${fs}px Bungee, Impact, sans-serif`; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.lineWidth=fs/5; ctx.strokeStyle='#24135e'; ctx.strokeText(demo.cap,w/2,h*.16); ctx.fillStyle=demo.capCol; ctx.fillText(demo.cap,w/2,h*.16); ctx.globalAlpha=1;
+  }
+  if(demo.fade<1){ ctx.fillStyle=`rgba(36,19,94,${1-demo.fade})`; ctx.fillRect(0,0,w,h); }
+  ctx=save;
+}
 const DEFAULT_NOTE='7 combos à découvrir (bouton Combos) · Pause : bouton II ou Échap · Poing : rapide · Pied : fort · Narguer : remplit un peu la jauge · Jauge pleine : Poing, Poing, Pied · Saute pour attraper les cœurs';
 $('#homeNote').textContent=DEFAULT_NOTE;
 
 const pickers={A:{el:$('#pickA'),idx:0},B:{el:$('#pickB'),idx:1}};
+// Mini-aperçus animés des décors (petites versions dessinées une fois)
+const stageThumbs=[], thumbCache={}; let thumbTickAt=0;
+function getThumb(id){ if(!thumbCache[id]){ const R0=STG.R; STG.R=.3; thumbCache[id]=BUILD[id](); STG.R=R0; } return thumbCache[id]; }
+function drawStageThumb(el,id,dt){
+  const w=el.clientWidth, h=el.clientHeight; if(!w||!h) return;
+  const W=Math.round(w*dpr), H=Math.round(h*dpr); if(el.width!==W||el.height!==H){ el.width=W; el.height=H; }
+  const save=ctx; ctx=el.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  if(id==='hasard'){
+    const a=now/600, g=ctx.createLinearGradient(w/2+Math.cos(a)*w,h/2+Math.sin(a)*h,w/2-Math.cos(a)*w,h/2-Math.sin(a)*h);
+    ['#ff3d8b','#ffc23d','#3fd0ff','#5ee08a','#a07bff'].forEach((c,i)=>g.addColorStop(i/4,c));
+    ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+    const fs=Math.min(h*.8,w*.5); ctx.font=`${fs}px Bungee, Impact, sans-serif`; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.save(); ctx.translate(w/2,h/2); ctx.rotate(Math.sin(now/300)*.25); ctx.scale(1+Math.sin(now/200)*.06,1+Math.sin(now/200)*.06);
+    ctx.lineWidth=fs/7; ctx.strokeStyle='#24135e'; ctx.strokeText('?',0,fs*.05); ctx.fillStyle='#fff'; ctx.fillText('?',0,fs*.05); ctx.restore();
+  } else {
+    const S=getThumb(id); if(dt) S.tick(dt);
+    ctx.fillStyle=S.top; ctx.fillRect(0,0,w,h);
+    const k=Math.max(w/640,h/300); ctx.translate(w/2-400*k,h-(GROUND+40)*k); ctx.scale(k,k);
+    S.back(); S.front();
+  }
+  ctx=save;
+}
 for(const k of ['A','B']){
   const p=pickers[k];
   p.el.innerHTML=`<div class="pk-head"><b class="pk-title"></b><span class="pk-status"></span><button class="pk-back" data-req="menu">Quitter</button></div>
     <div class="cards">${ORDER.map(c=>`<button class="card c-${c}" data-c="${c}"><canvas class="pc"></canvas><span class="cn">${CHARS[c].name}</span><span class="cs">${CHARS[c].special}</span></button>`).join('')}</div>
     <button class="big go" data-req="go" hidden>C’est parti !<small>Lancer le combat</small></button>
-    <div class="stages"><span class="stl">Décor</span>${['stade','toit','temple','plage','hasard'].map(s=>`<button class="stg" data-s="${s}" style="background:${STAGE_INFO[s].sw}">${STAGE_INFO[s].name}</button>`).join('')}</div>`;
+    <div class="stages"><span class="stl">Décor</span>${['stade','toit','temple','plage','hasard'].map(s=>`<button class="stg" data-s="${s}"><canvas class="sc"></canvas><span>${STAGE_INFO[s].name}</span></button>`).join('')}</div>`;
   p.title=p.el.querySelector('.pk-title'); p.status=p.el.querySelector('.pk-status');
   p.cards=[...p.el.querySelectorAll('.card')]; p.stg=[...p.el.querySelectorAll('.stg')];
   p.cards.forEach(b=>{ portraits.push({cv:b.querySelector('canvas'),cid:b.dataset.c}); b.addEventListener('click',()=>pickFor(p.idx,b.dataset.c)); });
-  p.stg.forEach(b=>b.addEventListener('click',()=>stageFor(b.dataset.s)));
+  p.stg.forEach(b=>{ b.addEventListener('click',()=>stageFor(b.dataset.s)); stageThumbs.push({cv:b.querySelector('canvas'),id:b.dataset.s}); });
 }
 
 function drawPortrait(el,cid){
@@ -2054,7 +2140,10 @@ function frame(ts){
     draw();
   }
   ui();
+  if(G.screen==='home'){ demoTick(Math.min(50,ts-(demo.lastTs||ts))); demo.lastTs=ts; demoDraw(); } else demo.lastTs=0;
   for(const p of portraits) if(p.cv.offsetParent!==null) drawPortrait(p.cv,p.cid);
+  if(G.screen==='game' && G.phase==='select'){ const tdt=thumbTickAt?Math.min(50,ts-thumbTickAt):16; thumbTickAt=ts; const ticked={};
+    for(const t of stageThumbs) if(t.cv.offsetParent!==null){ drawStageThumb(t.cv,t.id,ticked[t.id]?0:tdt); ticked[t.id]=1; } } else thumbTickAt=0;
   requestAnimationFrame(frame);
 }
 if(document.fonts && document.fonts.ready) document.fonts.ready.then(()=>{ delete stageCache.stade; });
