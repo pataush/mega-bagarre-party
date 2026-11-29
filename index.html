@@ -99,6 +99,9 @@ h1 .party{color:var(--magenta);text-shadow:0 0 22px rgba(255,194,61,.5),0 5px 0 
 .crow p{margin:0;font-size:14px;line-height:1.35}
 .crow p small{display:block;color:var(--muted);font-size:12px}
 .crow.gold{border-color:var(--gold)}
+.big.go{align-self:center;min-width:min(320px,90%);background:linear-gradient(135deg,#ffc23d,#ff7a3d);box-shadow:0 6px 0 #a8461a;animation:gopulse .8s ease-in-out infinite alternate}
+@keyframes gopulse{from{transform:scale(1)}to{transform:scale(1.04)}}
+@media (prefers-reduced-motion:reduce){.big.go{animation:none}}
 h2{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(26px,6vw,40px);color:var(--gold)}
 .roster{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:100%}
 .roster figure{margin:0;display:flex;flex-direction:column;gap:4px;align-items:center;min-width:0}
@@ -241,6 +244,7 @@ h2{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(26px,6vw,
     <h2>Paramètres</h2>
     <div class="sets">
       <div class="set"><label for="optSound">Sons et bruitages</label><input type="checkbox" class="sw" id="optSound"></div>
+      <div class="set"><label for="optMusic">Musique de fond</label><input type="checkbox" class="sw" id="optMusic"></div>
       <div class="set"><span class="lab">Volume</span><input type="range" id="volume" min="0" max="100" step="5" aria-label="Volume"></div>
       <div class="set"><label for="optVoice">Commentateurs<small>Le présentateur et le personnage rigolo</small></label><input type="checkbox" class="sw" id="optVoice"></div>
       <div class="set"><label for="optVib">Vibrations<small>Sur les téléphones Android</small></label><input type="checkbox" class="sw" id="optVib"></div>
@@ -353,7 +357,7 @@ const STAGE_INFO = {
 };
 
 // ---------- Paramètres (gardés sur l'appareil) ----------
-const SET={cpu:'normal',sound:true,volume:.8,voice:true,vibrate:true,items:true,hp:100,dodge:'normal'};
+const SET={music:true,cpu:'normal',sound:true,volume:.8,voice:true,vibrate:true,items:true,hp:100,dodge:'normal'};
 try{ Object.assign(SET,JSON.parse(localStorage.getItem('mbp-settings')||'{}')); }catch(e){}
 function saveSet(){ try{ localStorage.setItem('mbp-settings',JSON.stringify(SET)); }catch(e){} if(master) master.gain.value=SET.sound?SET.volume:0; }
 const DODGE_MS={facile:3200,normal:2300,difficile:1600};
@@ -381,7 +385,7 @@ function initAudio(){
       const d=noiseBuf.getChannelData(0); for(let i=0;i<n;i++) d[i]=Math.random()*2-1;
     }
     if(ac.state==='suspended') ac.resume();
-    loadVoices();
+    loadVoices(); startMusic();
   }catch(e){ ac=null; }
 }
 document.addEventListener('pointerdown', initAudio, {capture:true});
@@ -444,6 +448,54 @@ function say(text,pitch=1){
 const FXCOL = {hit:['#ffffff','#ffc23d','#ff7a2a'], dust:['#9aa3ad','#6b737d','#c9b28a'], cloth:['#1e2843','#2b3961','#eef1f7'],
   fire:['#ffc23d','#ff7a2a','#ff4d2a'], volt:['#fff7a0','#ffd23d','#7fe8ff'], petal:['#ffb3cf','#ff7aa8','#ffffff'], shadow:['#7b4bff','#2a1f4a','#c9b3ff'], heart:['#ff4d6d','#ff9eb5','#ffffff']};
 let outbox = [];
+// ---------- Musique de fond : petite boucle style jeu vidéo, jouée en direct ----------
+let musGain=null, musNext=0, musStep=0, musTimer=null;
+const musLevel=()=>SET.music ? Math.max(0,SET.volume)*.32 : 0;
+const mtof=m=>440*Math.pow(2,(m-69)/12);
+// Am – F – C – G, une mesure chacun
+const CHORDS=[[57,[0,3,7]],[53,[0,4,7]],[48,[0,4,7]],[55,[0,4,7]]];
+const MELODY=[76,null,72,null,74,null,76,79, 77,null,76,null,72,null,69,null, 72,null,74,null,76,null,79,null, 79,null,77,76,74,null,71,null,
+              76,null,72,null,74,null,76,79, 81,null,79,77,76,null,72,null, 74,null,76,null,72,null,69,null, 71,null,74,null,79,null,null,null];
+function mNote(type,f,t,dur,vol,f2){
+  const o=ac.createOscillator(), g=ac.createGain(); o.type=type; o.frequency.setValueAtTime(f,t); if(f2) o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+  g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+.008); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g).connect(musGain); o.start(t); o.stop(t+dur+.02);
+}
+function mNoise(t,dur,vol,ft,f){
+  const s=ac.createBufferSource(), fl=ac.createBiquadFilter(), g=ac.createGain(); s.buffer=noiseBuf; fl.type=ft; fl.frequency.value=f;
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.0001,t+dur); s.connect(fl).connect(g).connect(musGain); s.start(t,Math.random()*.5); s.stop(t+dur+.02);
+}
+function musicStep(st,t,fight){
+  const bar=Math.floor(st/16)%4, i=st%16, [root,tones]=CHORDS[bar], spb=60/(fight?140:112)/4;
+  // batterie
+  if(fight ? i%4===0 : i%8===0) mNote('sine',150,t,.14,.55,42);
+  if(i===4||i===12) mNoise(t,.12,fight?.28:.18,'bandpass',1900);
+  if(i%2===0) mNoise(t,.035,fight?.12:.07,'highpass',7500);
+  // basse
+  if(i%2===0) mNote('triangle',mtof(root-12+(i%4===2?12:0)),t,spb*1.8,.32);
+  // arpège pendant le combat, accords doux au menu
+  if(fight){ const n=root+12+tones[i%3]+(i%6>2?12:0); mNote('square',mtof(n),t,spb*.9,.035); }
+  else if(i===0||i===8){ tones.forEach(o=>mNote('triangle',mtof(root+12+o),t,spb*7,.05)); }
+  // mélodie
+  const m=MELODY[st%64]; if(m && !fight) mNote('square',mtof(m),t,spb*1.6,.045);
+  if(m && fight && i%2===0) mNote('square',mtof(m),t,spb*1.2,.03);
+}
+function musicTick(){
+  if(!ac||!musGain) return;
+  musGain.gain.setTargetAtTime(document.hidden?0:musLevel(),ac.currentTime,.1);
+  const paused = document.hidden || !SET.music || (G.screen==='game' && G.phase==='fight' && (G.paused||G.mode==='over'));
+  if(paused){ musNext=ac.currentTime+.05; return; }
+  const fight = G.screen==='game' && G.phase==='fight';
+  const spb=60/(fight?140:112)/4;
+  if(musNext<ac.currentTime) musNext=ac.currentTime+.05;
+  while(musNext<ac.currentTime+.18){ try{ musicStep(musStep,musNext,fight); }catch(e){} musNext+=spb; musStep=(musStep+1)%64; }
+}
+function startMusic(){
+  if(!ac||musGain) return;
+  musGain=ac.createGain(); musGain.gain.value=musLevel(); musGain.connect(ac.destination);
+  musNext=ac.currentTime+.1; musTimer=setInterval(musicTick,40);
+}
+
 // ---------- Commentateurs (voix enregistrées avec ElevenLabs) ----------
 const FEMALE={lina:1,jade:1};
 const VO_NAMES=['p_start1','p_start2','p_start3',...ORDER_IDS().map(c=>'p_sp_'+c),'p_dodged','p_ko',...ORDER_IDS().map(c=>'p_win_'+c),'p_end1','p_end2','p_end3',
@@ -464,6 +516,7 @@ function playVo(n,prio){
   try{
     const s=ac.createBufferSource(), g=ac.createGain(); s.buffer=voBuf[n]; g.gain.value=Math.max(.15,SET.volume)*1.2;
     s.connect(g).connect(ac.destination); s.start(); voCur={src:s,prio,end:t+voBuf[n].duration};
+    if(musGain){ musGain.gain.setTargetAtTime(musLevel()*.35,t,.05); musGain.gain.setTargetAtTime(musLevel(),t+voBuf[n].duration,.25); }
   }catch(e){}
 }
 // Côté jeu : prio 1 = petite blague (pas plus d'une toutes les 2 s), 2 = important, 3 = annonce du présentateur
@@ -516,7 +569,6 @@ function syncPreview(){
 function sim(dt){
   if(G.phase==='select'){
     syncPreview();
-    if(G.picks[0] && G.picks[1]){ G.selT+=dt; if(G.selT>1500) startMatch(); } else G.selT=0;
     return;
   }
   if(G.paused) return;
@@ -1653,6 +1705,7 @@ for(const k of ['A','B']){
   const p=pickers[k];
   p.el.innerHTML=`<div class="pk-head"><b class="pk-title"></b><span class="pk-status"></span><button class="pk-back" data-req="menu">Quitter</button></div>
     <div class="cards">${ORDER.map(c=>`<button class="card c-${c}" data-c="${c}"><canvas class="pc"></canvas><span class="cn">${CHARS[c].name}</span><span class="cs">${CHARS[c].special}</span></button>`).join('')}</div>
+    <button class="big go" data-req="go" hidden>C’est parti !<small>Lancer le combat</small></button>
     <div class="stages"><span class="stl">Décor</span>${['stade','toit','temple','plage','hasard'].map(s=>`<button class="stg" data-s="${s}" style="background:${STAGE_INFO[s].sw}">${STAGE_INFO[s].name}</button>`).join('')}</div>`;
   p.title=p.el.querySelector('.pk-title'); p.status=p.el.querySelector('.pk-status');
   p.cards=[...p.el.querySelectorAll('.card')]; p.stg=[...p.el.querySelectorAll('.stg')];
@@ -1706,8 +1759,9 @@ function updatePicker(p,idx){
   setOnce(p,'k',key,()=>{
     const one=G.net||G.layout==='solo';
     p.title.textContent=one?'Choisis ton combattant':`Joueur ${idx+1} : choisis ton combattant`;
-    p.status.textContent = G.layout==='solo'&&!G.net ? (mine&&other ? `L’ordinateur prend ${CHARS[other].name}. C’est parti !` : 'Touche un personnage, puis un décor')
-      : mine&&other ? 'C’est parti !' : mine ? 'Prêt ! On attend l’autre joueur…' : 'Touche un personnage';
+    p.status.textContent = G.layout==='solo'&&!G.net ? (mine&&other ? `L’ordinateur prend ${CHARS[other].name}` : 'Touche un personnage, puis un décor')
+      : mine&&other ? 'Tout le monde est prêt !' : mine ? 'Prêt ! On attend l’autre joueur…' : 'Touche un personnage';
+    p.el.querySelector('.go').hidden = !(mine&&other);
     p.cards.forEach(b=>{ b.classList.toggle('sel',b.dataset.c===mine); b.classList.toggle('taken',b.dataset.c===other); });
     p.stg.forEach(b=>b.classList.toggle('sel',b.dataset.s===G.stagePick));
     p.el.querySelector('.stages').hidden = idx!==0;
@@ -1754,7 +1808,9 @@ function pickChar(idx,c){
 }
 function stageFor(s){ if(G.net==='guest'){ send({ty:'stage',s}); return; } setStagePick(s); }
 function setStagePick(s){ if(G.phase!=='select' || !STAGE_INFO[s]) return; G.stagePick=s; G.selT=0; fx('sfx','select'); }
+function goFight(){ if(G.phase==='select' && G.picks[0] && G.picks[1]) startMatch(); }
 function requestAct(a){
+  if(a==='go'){ if(G.net==='guest') send({ty:'req',a:'go'}); else goFight(); return; }
   if(a==='menu'){ goHome(''); return; }
   if(a==='pause'||a==='resume'){ if(G.net==='guest') send({ty:'pause',v:a==='pause'}); else setPause(a==='pause'); return; }
   if(G.net==='guest') send({ty:'req',a}); else doReq(a);
@@ -1889,6 +1945,7 @@ function onData(m){
     if(m.ty==='in' && ACTIONS.some(a=>a[0]===m.a)) press(1,m.a);
     else if(m.ty==='pick') pickChar(1,m.c);
     else if(m.ty==='req' && (m.a==='rematch'||m.a==='chars')) doReq(m.a);
+    else if(m.ty==='req' && m.a==='go') goFight();
     else if(m.ty==='pause') setPause(!!m.v);
   } else if(G.net==='guest' && m.ty==='s') applySnap(m);
 }
@@ -1953,7 +2010,7 @@ $('#bInstallMenu').addEventListener('click',doInstall);
 if(onSite && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 function syncSettingsUI(){
-  $('#optSound').checked=SET.sound; $('#optVoice').checked=SET.voice; $('#optVib').checked=SET.vibrate; $('#optItems').checked=SET.items;
+  $('#optMusic').checked=SET.music; $('#optSound').checked=SET.sound; $('#optVoice').checked=SET.voice; $('#optVib').checked=SET.vibrate; $('#optItems').checked=SET.items;
   $('#volume').value=Math.round(SET.volume*100); $('#volume').disabled=!SET.sound;
   document.querySelectorAll('#settings .seg').forEach(sg=>sg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',String(SET[sg.dataset.opt])===b.dataset.v)));
 }
@@ -1969,7 +2026,7 @@ $('#bSettings').addEventListener('click',()=>openSettings(false));
 $('#bCombos').addEventListener('click',()=>{ G.screen='combos'; });
 $('#bCombBack').addEventListener('click',()=>{ G.screen='home'; });
 $('#bSetBack').addEventListener('click',()=>{ G.screen='home'; });
-for(const [id,key] of [['optSound','sound'],['optVoice','voice'],['optVib','vibrate'],['optItems','items']])
+for(const [id,key] of [['optMusic','music'],['optSound','sound'],['optVoice','voice'],['optVib','vibrate'],['optItems','items']])
   $('#'+id).addEventListener('change',e=>{ SET[key]=e.target.checked; saveSet(); syncSettingsUI(); if(key==='sound'&&SET.sound){ initAudio(); sfx('select'); } if(key==='voice'&&SET.voice){ initAudio(); setTimeout(()=>playVo('p_start2',3),300); } if(key==='vibrate'&&SET.vibrate&&navigator.vibrate){ try{navigator.vibrate(60);}catch(e){} } });
 $('#volume').addEventListener('input',e=>{ SET.volume=e.target.value/100; saveSet(); });
 $('#volume').addEventListener('change',()=>{ initAudio(); sfx('punch'); });
