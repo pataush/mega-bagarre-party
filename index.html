@@ -111,6 +111,8 @@ h1 .party{color:var(--magenta);text-shadow:0 0 22px rgba(255,194,61,.5),0 5px 0 
 .scan-frame{position:absolute;inset:18%;border:3px dashed rgba(255,255,255,.85);border-radius:14px;animation:gopulse .8s ease-in-out infinite alternate}
 #scanMsg{font-size:14px;color:var(--ink);min-height:1.4em}
 .scan-box label.big{cursor:pointer}
+.sound-pill{font-family:var(--display);font-size:14px;color:#1a0f00;background:#fff;border:0;border-radius:999px;padding:10px 18px;cursor:pointer;
+  box-shadow:0 4px 0 rgba(0,0,0,.25),0 0 18px rgba(255,255,255,.5);animation:gopulse .8s ease-in-out infinite alternate}
 h2{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(26px,6vw,40px);color:var(--gold)}
 .demo{width:100%;aspect-ratio:16/9;max-height:38vh;border-radius:20px;overflow:hidden;border:3px solid var(--gold);
   box-shadow:0 0 0 4px rgba(255,255,255,.15),0 10px 30px rgba(0,0,0,.35),0 0 30px rgba(255,61,139,.45);background:#24135e}
@@ -228,6 +230,7 @@ h2{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(26px,6vw,
 
 <div id="home" class="screen">
   <div class="home-in">
+    <button class="sound-pill" id="bSound">Touche ici pour activer le son</button>
     <p class="eyebrow">Jeu de bagarre à deux</p>
     <h1>Mega Bagarre<br><span class="party">Party</span></h1>
     <div class="demo"><canvas id="demoCv" aria-label="Démo : des combats au hasard"></canvas></div>
@@ -399,7 +402,20 @@ function makeFighter(i, cid){
 
 // ---------- Sons (synthétisés) et voix ----------
 let ac=null, master=null, noiseBuf=null;
+// iPhone : sans ça, le son est coupé quand le bouton « silencieux » est activé, et il ne démarre qu'après un vrai toucher
+let unlockEl=null;
+function silentWavUrl(){
+  const n=4410, b=new ArrayBuffer(44+n*2), v=new DataView(b), w=(o,str)=>{ for(let i=0;i<str.length;i++) v.setUint8(o+i,str.charCodeAt(i)); };
+  w(0,'RIFF'); v.setUint32(4,36+n*2,true); w(8,'WAVE'); w(12,'fmt '); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+  v.setUint32(24,44100,true); v.setUint32(28,88200,true); v.setUint16(32,2,true); v.setUint16(34,16,true); w(36,'data'); v.setUint32(40,n*2,true);
+  return URL.createObjectURL(new Blob([b],{type:'audio/wav'}));
+}
+function unlockIOS(){
+  try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
+  try{ if(!unlockEl){ unlockEl=new Audio(silentWavUrl()); unlockEl.loop=true; unlockEl.setAttribute('playsinline',''); } const pr=unlockEl.play(); if(pr&&pr.catch) pr.catch(()=>{}); }catch(e){}
+}
 function initAudio(){
+  unlockIOS();
   try{
     if(!ac){
       ac=new (window.AudioContext||window.webkitAudioContext)();
@@ -411,8 +427,8 @@ function initAudio(){
     loadVoices(); startMusic();
   }catch(e){ ac=null; }
 }
-document.addEventListener('pointerdown', initAudio, {capture:true});
-document.addEventListener('keydown', initAudio, {capture:true});
+for(const ev of ['pointerdown','touchend','click','keydown']) document.addEventListener(ev, initAudio, {capture:true});
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden && ac && ac.state!=='running') try{ ac.resume(); }catch(e){} });
 function osc(type,f0,f1,dur,vol,delay=0){
   const t=ac.currentTime+delay, o=ac.createOscillator(), g=ac.createGain();
   o.type=type; o.frequency.setValueAtTime(f0,t); if(f1!==f0) o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);
@@ -1866,6 +1882,8 @@ function updateHudOn(){
   }
 }
 function ui(){
+  const soundOn=!!(ac && ac.state==='running');
+  setOnce(uiKey,'sound',soundOn,()=>{ $('#bSound').hidden=soundOn; });
   setOnce(uiKey,'screen',G.screen,()=>{ document.body.dataset.screen=G.screen; requestAnimationFrame(resize); });
   const online=!!G.net, single=online||G.layout==='solo', side=!online&&G.layout==='side';
   setOnce(uiKey,'online',online,()=>{ document.body.classList.toggle('online',online); requestAnimationFrame(resize); });
@@ -2147,6 +2165,7 @@ function syncSettingsUI(){
 }
 function openSettings(toInstall){ G.screen='settings'; syncSettingsUI(); renderInstall(); if(toInstall) requestAnimationFrame(()=>$('#installBox').scrollIntoView({behavior:'smooth',block:'center'})); }
 $('#bSettings').addEventListener('click',()=>openSettings(false));
+$('#bSound').addEventListener('click',()=>{ initAudio(); setTimeout(()=>sfx('select'),50); });
 (function(){
   const KC={punch:['Poing','#e0452c'],kick:['Pied','#8a46d4'],dodge:['Esquive','#17a196'],slide:['Glissade','#e2861a'],jump:['Saut','#2f7ce0']};
   const keys=seq=>`<div class="keys">${seq.map(a=>`<span class="key" style="background:${KC[a][1]}">${KC[a][0]}</span>`).join('')}</div>`;
