@@ -230,22 +230,83 @@ h2{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(26px,6vw,
 .stg.sel{border-color:var(--gold);background:rgba(255,194,61,.25);transform:translateY(-4px) scale(1.07);box-shadow:0 0 18px rgba(255,194,61,.7)}
 .stg.sel span{color:var(--gold)}
 @media (prefers-reduced-motion:reduce){.bar.en.full i{animation:none}}
+
+/* ---------- Habillage des menus ---------- */
+#home,#lobby,#settings,#combos{background:transparent!important}
+.bgfx{position:fixed;inset:0;z-index:-1;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 115%,#ff5fa2 0%,transparent 55%),radial-gradient(ellipse at -5% -5%,#2fb6ff 0%,transparent 45%),radial-gradient(ellipse at 110% 15%,#ffb13d 0%,transparent 38%),linear-gradient(160deg,#3a1f9e,#7a2aa8)}
+.bgfx::before{content:"";position:absolute;inset:-50%;background:repeating-linear-gradient(-35deg,rgba(255,255,255,.06) 0 26px,transparent 26px 70px);animation:stripes 14s linear infinite}
+.bgfx i{position:absolute;border-radius:50%;filter:blur(40px);opacity:.55;animation:blob 12s ease-in-out infinite alternate}
+.bgfx i:nth-child(1){width:42vmax;height:42vmax;left:-10vmax;top:30%;background:#ff3d8b}
+.bgfx i:nth-child(2){width:36vmax;height:36vmax;right:-8vmax;top:-8vmax;background:#3fd0ff;animation-delay:-4s}
+.bgfx i:nth-child(3){width:30vmax;height:30vmax;right:10%;bottom:-12vmax;background:#ffc23d;animation-delay:-8s}
+@keyframes stripes{to{transform:translate(70px,0)}}
+@keyframes blob{to{transform:translate(6vmax,-4vmax) scale(1.15)}}
+body[data-screen="game"] .bgfx{display:none}
+.logo{position:relative;display:flex;flex-direction:column;align-items:center;padding:18px 0 6px;line-height:.9;isolation:isolate}
+.logo .burst{position:absolute;width:min(330px,78vw);top:50%;left:50%;transform:translate(-50%,-50%);z-index:-1;fill:#ffc23d;opacity:.9;animation:spin 40s linear infinite;filter:drop-shadow(0 0 22px rgba(255,194,61,.6))}
+@keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+.l-mega{font-family:var(--display);font-size:clamp(22px,5.5vw,36px);color:#fff;background:#24135e;padding:4px 14px 2px;border-radius:10px;transform:rotate(-6deg) translateY(10px);box-shadow:0 4px 0 #120840;letter-spacing:.08em}
+.logo h1.l-main{margin:0;font-size:clamp(54px,14vw,108px);color:#fff;-webkit-text-stroke:clamp(5px,1.2vw,9px) #24135e;paint-order:stroke fill;
+  text-shadow:0 6px 0 #24135e,0 10px 0 #ff3d8b,0 14px 18px rgba(0,0,0,.35);transform:rotate(-2deg)}
+.l-party{font-family:var(--display);font-size:clamp(30px,8vw,58px);color:#24135e;background:linear-gradient(135deg,#ff5fa2,#ffc23d);padding:2px 18px;border-radius:14px;
+  transform:rotate(4deg) translateY(-6px);box-shadow:0 5px 0 #24135e,0 0 0 4px #fff inset}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;width:100%}
+.mode{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 12px 16px;border:0;border-radius:22px;cursor:pointer;color:#fff;
+  font-family:var(--body);box-shadow:0 7px 0 rgba(0,0,0,.28),inset 0 2px 0 rgba(255,255,255,.35);transition:transform .12s;overflow:hidden}
+.mode::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.22),transparent 45%);pointer-events:none}
+.mode svg{width:46px;height:46px;fill:none;stroke:#fff;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 2px 0 rgba(0,0,0,.25))}
+.mode svg .ray{stroke:#ffe27a}
+.mode b{font-family:var(--display);font-weight:400;font-size:clamp(17px,4vw,22px);text-shadow:0 2px 0 rgba(0,0,0,.25)}
+.mode small{font-size:13px;font-weight:600;opacity:.9}
+.mode:hover{transform:translateY(-2px)} .mode:active{transform:translateY(5px);box-shadow:0 2px 0 rgba(0,0,0,.28)}
+.m-solo{background:linear-gradient(160deg,#ff5fa2,#d02a7a)}
+.m-face{background:linear-gradient(160deg,#ffb13d,#f0701a)}
+.m-phones{background:linear-gradient(160deg,#3fd0ff,#2a7ae0)}
+.minis{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;width:100%}
+.mini{display:inline-flex;align-items:center;gap:8px;font-family:var(--display);font-size:14px;color:#fff;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.35);
+  border-radius:999px;padding:9px 16px 9px 10px;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.mini svg{width:22px;height:22px;fill:none;stroke:#ffc23d;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.mini:hover{background:rgba(255,255,255,.24)}
+.mode:focus-visible,.mini:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.menu{max-width:620px}
+.share{background:#fff;color:#24135e;border:3px dashed #24135e;border-radius:18px;box-shadow:0 6px 0 rgba(0,0,0,.2)}
+.share-t b{color:#d02a7a} .share-t span{color:#5a4a8a}
+.demo{border-width:4px;border-radius:24px}
+h2{font-size:clamp(30px,7vw,46px)!important;color:#fff!important;-webkit-text-stroke:6px #24135e;paint-order:stroke fill;text-shadow:0 5px 0 #24135e,0 8px 0 #ff3d8b;transform:rotate(-2deg)}
+.set,.crow{background:rgba(255,255,255,.12)!important;border:2px solid rgba(255,255,255,.25)!important;border-radius:16px!important;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+@media (prefers-reduced-motion:reduce){.bgfx::before,.bgfx i,.logo .burst{animation:none}}
+.sound-pill{position:relative;z-index:3}
+.logo{margin-top:22px}
+@media (max-width:560px){
+  .modes{grid-template-columns:1fr;gap:10px}
+  .mode{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:14px;align-items:center;justify-items:start;text-align:left;padding:12px 16px}
+  .mode svg{grid-row:1 / 3;width:42px;height:42px}
+  .logo .burst{width:min(290px,74vw)}
+}
 </style>
 </head>
 <body>
 
 
+<div class="bgfx" aria-hidden="true"><i></i><i></i><i></i></div>
 <div id="home" class="screen">
   <div class="home-in">
     <button class="sound-pill" id="bSound">Touche ici pour activer le son</button>
-    <p class="eyebrow">Jeu de bagarre à deux</p>
-    <h1>Mega Bagarre<br><span class="party">Party</span></h1>
+    <div class="logo">
+      <svg class="burst" viewBox="0 0 200 200" aria-hidden="true"><path d="M100 0l12 38 34-22-9 39 40-4-30 26 34 21-40 5 18 36-36-17-3 40-20-35-20 35-3-40-36 17 18-36-40-5 34-21-30-26 40 4-9-39 34 22z"/></svg>
+      <span class="l-mega">Mega</span>
+      <h1 class="l-main">Bagarre</h1>
+      <span class="l-party">Party !</span>
+    </div>
     <div class="demo"><canvas id="demoCv" aria-label="Démo : des combats au hasard"></canvas></div>
     <div class="menu">
-      <button class="big solo" id="bSolo">1 joueur<small>Contre l’ordinateur</small></button>
-      <div class="menu-row"><button class="big" id="bSide">Côte à côte<small>Tablette à l’horizontale</small></button><button class="big" id="bLocal">Face à face<small>Tablette posée à plat</small></button></div>
-      <button class="big alt" id="bOnline">Deux téléphones<small>Chacun sur son écran, à distance</small></button>
-      <div class="menu-row"><button class="big ghost" id="bCombos">Combos</button><button class="big ghost" id="bSettings">Paramètres</button><button class="big ghost" id="bInstallMenu" hidden>Installer le jeu</button></div>
+      <div class="modes">
+        <button class="mode m-solo" id="bSolo"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="14" r="8"/><path d="M10 42c0-9 6-15 14-15s14 6 14 15"/><path d="M33 7l6-3M36 13h6M33 19l6 3" class="ray"/></svg><b>1 joueur</b><small>Contre l’ordinateur</small></button>
+        <button class="mode m-face" id="bLocal"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="13" cy="15" r="6"/><path d="M3 38c0-7 4-12 10-12s10 5 10 12"/><circle cx="35" cy="15" r="6"/><path d="M25 38c0-7 4-12 10-12s10 5 10 12"/><path d="M20 8l4 4 4-4" class="ray"/></svg><b>Face à face</b><small>Tablette posée à plat</small></button>
+        <button class="mode m-phones" id="bOnline"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="8" width="16" height="30" rx="3"/><rect x="28" y="8" width="16" height="30" rx="3"/><path d="M21 20h6M21 26h6" class="ray"/></svg><b>Deux téléphones</b><small>Chacun son écran</small></button>
+      </div>
+      <div class="minis"><button class="mini" id="bCombos"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4l5 12 13 1-10 8 3 13-11-7-11 7 3-13-10-8 13-1z"/></svg>Combos</button><button class="mini" id="bSettings"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="7"/><path d="M24 4v7M24 37v7M4 24h7M37 24h7M10 10l5 5M33 33l5 5M38 10l-5 5M15 33l-5 5"/></svg>Paramètres</button><button class="mini" id="bInstallMenu" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6v24M14 21l10 10 10-10M8 40h32"/></svg>Installer</button></div>
     </div>
     <div class="share"><svg viewBox="-4 -4 41 41" class="qr" role="img" aria-label="QR code vers le jeu"><rect x="-4" y="-4" width="41" height="41" fill="#ffffff"/><path d="M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM10 0h1v1h-1zM14 0h1v1h-1zM15 0h1v1h-1zM18 0h1v1h-1zM19 0h1v1h-1zM21 0h1v1h-1zM23 0h1v1h-1zM26 0h1v1h-1zM27 0h1v1h-1zM28 0h1v1h-1zM29 0h1v1h-1zM30 0h1v1h-1zM31 0h1v1h-1zM32 0h1v1h-1zM0 1h1v1h-1zM6 1h1v1h-1zM8 1h1v1h-1zM13 1h1v1h-1zM15 1h1v1h-1zM16 1h1v1h-1zM17 1h1v1h-1zM19 1h1v1h-1zM20 1h1v1h-1zM22 1h1v1h-1zM23 1h1v1h-1zM24 1h1v1h-1zM26 1h1v1h-1zM32 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM9 2h1v1h-1zM10 2h1v1h-1zM15 2h1v1h-1zM26 2h1v1h-1zM28 2h1v1h-1zM29 2h1v1h-1zM30 2h1v1h-1zM32 2h1v1h-1zM0 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM9 3h1v1h-1zM13 3h1v1h-1zM15 3h1v1h-1zM17 3h1v1h-1zM19 3h1v1h-1zM21 3h1v1h-1zM23 3h1v1h-1zM26 3h1v1h-1zM28 3h1v1h-1zM29 3h1v1h-1zM30 3h1v1h-1zM32 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM8 4h1v1h-1zM10 4h1v1h-1zM22 4h1v1h-1zM23 4h1v1h-1zM24 4h1v1h-1zM26 4h1v1h-1zM28 4h1v1h-1zM29 4h1v1h-1zM30 4h1v1h-1zM32 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM12 5h1v1h-1zM13 5h1v1h-1zM23 5h1v1h-1zM24 5h1v1h-1zM26 5h1v1h-1zM32 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h1v1h-1zM24 6h1v1h-1zM26 6h1v1h-1zM27 6h1v1h-1zM28 6h1v1h-1zM29 6h1v1h-1zM30 6h1v1h-1zM31 6h1v1h-1zM32 6h1v1h-1zM9 7h1v1h-1zM11 7h1v1h-1zM12 7h1v1h-1zM13 7h1v1h-1zM14 7h1v1h-1zM16 7h1v1h-1zM17 7h1v1h-1zM20 7h1v1h-1zM21 7h1v1h-1zM22 7h1v1h-1zM23 7h1v1h-1zM0 8h1v1h-1zM2 8h1v1h-1zM4 8h1v1h-1zM6 8h1v1h-1zM9 8h1v1h-1zM10 8h1v1h-1zM11 8h1v1h-1zM12 8h1v1h-1zM13 8h1v1h-1zM14 8h1v1h-1zM15 8h1v1h-1zM16 8h1v1h-1zM17 8h1v1h-1zM18 8h1v1h-1zM19 8h1v1h-1zM21 8h1v1h-1zM23 8h1v1h-1zM28 8h1v1h-1zM31 8h1v1h-1zM1 9h1v1h-1zM2 9h1v1h-1zM5 9h1v1h-1zM7 9h1v1h-1zM8 9h1v1h-1zM9 9h1v1h-1zM10 9h1v1h-1zM16 9h1v1h-1zM20 9h1v1h-1zM24 9h1v1h-1zM25 9h1v1h-1zM26 9h1v1h-1zM27 9h1v1h-1zM31 9h1v1h-1zM32 9h1v1h-1zM0 10h1v1h-1zM3 10h1v1h-1zM5 10h1v1h-1zM6 10h1v1h-1zM9 10h1v1h-1zM11 10h1v1h-1zM12 10h1v1h-1zM13 10h1v1h-1zM17 10h1v1h-1zM20 10h1v1h-1zM21 10h1v1h-1zM25 10h1v1h-1zM27 10h1v1h-1zM30 10h1v1h-1zM31 10h1v1h-1zM32 10h1v1h-1zM0 11h1v1h-1zM2 11h1v1h-1zM4 11h1v1h-1zM5 11h1v1h-1zM7 11h1v1h-1zM8 11h1v1h-1zM10 11h1v1h-1zM11 11h1v1h-1zM12 11h1v1h-1zM15 11h1v1h-1zM16 11h1v1h-1zM19 11h1v1h-1zM23 11h1v1h-1zM28 11h1v1h-1zM1 12h1v1h-1zM5 12h1v1h-1zM6 12h1v1h-1zM9 12h1v1h-1zM10 12h1v1h-1zM11 12h1v1h-1zM12 12h1v1h-1zM19 12h1v1h-1zM25 12h1v1h-1zM26 12h1v1h-1zM29 12h1v1h-1zM32 12h1v1h-1zM0 13h1v1h-1zM1 13h1v1h-1zM2 13h1v1h-1zM3 13h1v1h-1zM9 13h1v1h-1zM11 13h1v1h-1zM12 13h1v1h-1zM13 13h1v1h-1zM15 13h1v1h-1zM19 13h1v1h-1zM24 13h1v1h-1zM26 13h1v1h-1zM27 13h1v1h-1zM32 13h1v1h-1zM0 14h1v1h-1zM2 14h1v1h-1zM4 14h1v1h-1zM5 14h1v1h-1zM6 14h1v1h-1zM7 14h1v1h-1zM8 14h1v1h-1zM13 14h1v1h-1zM14 14h1v1h-1zM17 14h1v1h-1zM22 14h1v1h-1zM24 14h1v1h-1zM25 14h1v1h-1zM27 14h1v1h-1zM28 14h1v1h-1zM29 14h1v1h-1zM31 14h1v1h-1zM32 14h1v1h-1zM0 15h1v1h-1zM1 15h1v1h-1zM4 15h1v1h-1zM9 15h1v1h-1zM14 15h1v1h-1zM15 15h1v1h-1zM17 15h1v1h-1zM19 15h1v1h-1zM21 15h1v1h-1zM23 15h1v1h-1zM24 15h1v1h-1zM26 15h1v1h-1zM31 15h1v1h-1zM1 16h1v1h-1zM2 16h1v1h-1zM3 16h1v1h-1zM4 16h1v1h-1zM6 16h1v1h-1zM9 16h1v1h-1zM10 16h1v1h-1zM11 16h1v1h-1zM12 16h1v1h-1zM14 16h1v1h-1zM16 16h1v1h-1zM17 16h1v1h-1zM20 16h1v1h-1zM21 16h1v1h-1zM22 16h1v1h-1zM24 16h1v1h-1zM25 16h1v1h-1zM26 16h1v1h-1zM0 17h1v1h-1zM4 17h1v1h-1zM5 17h1v1h-1zM12 17h1v1h-1zM13 17h1v1h-1zM14 17h1v1h-1zM16 17h1v1h-1zM17 17h1v1h-1zM20 17h1v1h-1zM21 17h1v1h-1zM24 17h1v1h-1zM26 17h1v1h-1zM27 17h1v1h-1zM31 17h1v1h-1zM32 17h1v1h-1zM1 18h1v1h-1zM5 18h1v1h-1zM6 18h1v1h-1zM12 18h1v1h-1zM18 18h1v1h-1zM20 18h1v1h-1zM22 18h1v1h-1zM24 18h1v1h-1zM26 18h1v1h-1zM30 18h1v1h-1zM31 18h1v1h-1zM32 18h1v1h-1zM0 19h1v1h-1zM1 19h1v1h-1zM4 19h1v1h-1zM5 19h1v1h-1zM7 19h1v1h-1zM8 19h1v1h-1zM9 19h1v1h-1zM10 19h1v1h-1zM14 19h1v1h-1zM15 19h1v1h-1zM16 19h1v1h-1zM17 19h1v1h-1zM18 19h1v1h-1zM19 19h1v1h-1zM20 19h1v1h-1zM21 19h1v1h-1zM22 19h1v1h-1zM23 19h1v1h-1zM24 19h1v1h-1zM25 19h1v1h-1zM27 19h1v1h-1zM28 19h1v1h-1zM31 19h1v1h-1zM32 19h1v1h-1zM2 20h1v1h-1zM5 20h1v1h-1zM6 20h1v1h-1zM7 20h1v1h-1zM8 20h1v1h-1zM13 20h1v1h-1zM15 20h1v1h-1zM16 20h1v1h-1zM18 20h1v1h-1zM20 20h1v1h-1zM22 20h1v1h-1zM25 20h1v1h-1zM26 20h1v1h-1zM29 20h1v1h-1zM32 20h1v1h-1zM2 21h1v1h-1zM3 21h1v1h-1zM4 21h1v1h-1zM8 21h1v1h-1zM10 21h1v1h-1zM14 21h1v1h-1zM15 21h1v1h-1zM16 21h1v1h-1zM18 21h1v1h-1zM19 21h1v1h-1zM20 21h1v1h-1zM22 21h1v1h-1zM24 21h1v1h-1zM25 21h1v1h-1zM26 21h1v1h-1zM29 21h1v1h-1zM31 21h1v1h-1zM32 21h1v1h-1zM0 22h1v1h-1zM3 22h1v1h-1zM5 22h1v1h-1zM6 22h1v1h-1zM11 22h1v1h-1zM14 22h1v1h-1zM15 22h1v1h-1zM16 22h1v1h-1zM18 22h1v1h-1zM19 22h1v1h-1zM20 22h1v1h-1zM21 22h1v1h-1zM24 22h1v1h-1zM26 22h1v1h-1zM29 22h1v1h-1zM30 22h1v1h-1zM31 22h1v1h-1zM32 22h1v1h-1zM1 23h1v1h-1zM3 23h1v1h-1zM7 23h1v1h-1zM8 23h1v1h-1zM14 23h1v1h-1zM16 23h1v1h-1zM17 23h1v1h-1zM18 23h1v1h-1zM20 23h1v1h-1zM21 23h1v1h-1zM25 23h1v1h-1zM27 23h1v1h-1zM0 24h1v1h-1zM2 24h1v1h-1zM6 24h1v1h-1zM8 24h1v1h-1zM9 24h1v1h-1zM12 24h1v1h-1zM13 24h1v1h-1zM15 24h1v1h-1zM16 24h1v1h-1zM17 24h1v1h-1zM19 24h1v1h-1zM21 24h1v1h-1zM24 24h1v1h-1zM25 24h1v1h-1zM26 24h1v1h-1zM27 24h1v1h-1zM28 24h1v1h-1zM29 24h1v1h-1zM31 24h1v1h-1zM8 25h1v1h-1zM10 25h1v1h-1zM11 25h1v1h-1zM16 25h1v1h-1zM20 25h1v1h-1zM24 25h1v1h-1zM28 25h1v1h-1zM29 25h1v1h-1zM31 25h1v1h-1zM32 25h1v1h-1zM0 26h1v1h-1zM1 26h1v1h-1zM2 26h1v1h-1zM3 26h1v1h-1zM4 26h1v1h-1zM5 26h1v1h-1zM6 26h1v1h-1zM12 26h1v1h-1zM17 26h1v1h-1zM21 26h1v1h-1zM23 26h1v1h-1zM24 26h1v1h-1zM26 26h1v1h-1zM28 26h1v1h-1zM30 26h1v1h-1zM31 26h1v1h-1zM32 26h1v1h-1zM0 27h1v1h-1zM6 27h1v1h-1zM11 27h1v1h-1zM14 27h1v1h-1zM16 27h1v1h-1zM19 27h1v1h-1zM24 27h1v1h-1zM28 27h1v1h-1zM0 28h1v1h-1zM2 28h1v1h-1zM3 28h1v1h-1zM4 28h1v1h-1zM6 28h1v1h-1zM8 28h1v1h-1zM9 28h1v1h-1zM11 28h1v1h-1zM13 28h1v1h-1zM14 28h1v1h-1zM15 28h1v1h-1zM19 28h1v1h-1zM24 28h1v1h-1zM25 28h1v1h-1zM26 28h1v1h-1zM27 28h1v1h-1zM28 28h1v1h-1zM29 28h1v1h-1zM31 28h1v1h-1zM0 29h1v1h-1zM2 29h1v1h-1zM3 29h1v1h-1zM4 29h1v1h-1zM6 29h1v1h-1zM9 29h1v1h-1zM15 29h1v1h-1zM19 29h1v1h-1zM21 29h1v1h-1zM28 29h1v1h-1zM29 29h1v1h-1zM31 29h1v1h-1zM32 29h1v1h-1zM0 30h1v1h-1zM2 30h1v1h-1zM3 30h1v1h-1zM4 30h1v1h-1zM6 30h1v1h-1zM8 30h1v1h-1zM10 30h1v1h-1zM14 30h1v1h-1zM17 30h1v1h-1zM21 30h1v1h-1zM24 30h1v1h-1zM28 30h1v1h-1zM32 30h1v1h-1zM0 31h1v1h-1zM6 31h1v1h-1zM13 31h1v1h-1zM14 31h1v1h-1zM15 31h1v1h-1zM17 31h1v1h-1zM18 31h1v1h-1zM19 31h1v1h-1zM21 31h1v1h-1zM22 31h1v1h-1zM24 31h1v1h-1zM25 31h1v1h-1zM28 31h1v1h-1zM31 31h1v1h-1zM0 32h1v1h-1zM1 32h1v1h-1zM2 32h1v1h-1zM3 32h1v1h-1zM4 32h1v1h-1zM5 32h1v1h-1zM6 32h1v1h-1zM8 32h1v1h-1zM9 32h1v1h-1zM10 32h1v1h-1zM13 32h1v1h-1zM14 32h1v1h-1zM16 32h1v1h-1zM17 32h1v1h-1zM18 32h1v1h-1zM20 32h1v1h-1zM21 32h1v1h-1zM23 32h1v1h-1zM24 32h1v1h-1zM25 32h1v1h-1zM26 32h1v1h-1zM28 32h1v1h-1zM29 32h1v1h-1zM31 32h1v1h-1zM32 32h1v1h-1z" fill="#0a0920"/></svg><div class="share-t"><b>Scanne pour jouer</b><span>pataush.github.io/mega-bagarre-party</span><span id="iosHint" hidden>Pour l’installer : touche Partager, puis « Sur l’écran d’accueil ».</span></div></div>
     <p class="note" id="homeNote"></p>
@@ -2159,7 +2220,6 @@ $('#select').addEventListener('click',e=>{ const b=e.target.closest('[data-req]'
 document.addEventListener('visibilitychange',()=>{ if(document.hidden && G.screen==='game' && G.phase==='fight' && G.mode!=='over' && !G.paused) requestAct('pause'); });
 function startLocal(layout){ G.net=null; G.layout=layout; G.me=0; G.picks=[null,null]; G.P=[null,null]; G.phase='select'; G.paused=false; G.screen='game'; }
 $('#bLocal').addEventListener('click',()=>startLocal('face'));
-$('#bSide').addEventListener('click',()=>startLocal('side'));
 $('#bSolo').addEventListener('click',()=>startLocal('solo'));
 $('#bOnline').addEventListener('click',()=>{ G.screen='lobby'; lobbyStatus(''); });
 $('#bBack').addEventListener('click',()=>goHome(''));
