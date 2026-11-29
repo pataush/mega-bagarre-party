@@ -68,6 +68,30 @@ h1 .party{color:var(--magenta);text-shadow:0 0 22px rgba(255,194,61,.5),0 5px 0 
 .install b{font-family:var(--display);font-weight:400;color:var(--cyan);font-size:16px}
 .install ol{margin:0;padding-left:20px;line-height:1.55;font-size:14px}
 .install p{margin:0;font-size:14px;line-height:1.45}
+#bPause{position:absolute;left:max(10px,env(safe-area-inset-left,0px));top:50%;transform:translateY(-50%);width:46px;height:46px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.35);background:rgba(10,9,32,.6);color:#fff;font-family:var(--display);font-size:16px;letter-spacing:-2px;cursor:pointer;z-index:4;display:flex;align-items:center;justify-content:center;padding:0}
+#bPause:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#pause{position:absolute;inset:0;display:grid;grid-template-rows:1fr 1fr;background:rgba(8,7,26,.82);z-index:6}
+.single #pause{grid-template-rows:1fr}
+.single #pzB{display:none}
+.pz{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}
+.pz.top{transform:rotate(180deg)}
+.pz b{font-family:var(--display);font-weight:400;font-size:clamp(28px,7vw,44px);color:var(--gold)}
+.pz .acts button{font-size:14px;padding:12px 16px}
+.pk-back{font-family:var(--display);font-size:11px;border:2px solid var(--line);background:var(--deep);color:var(--ink);border-radius:9px;padding:6px 10px;cursor:pointer}
+.big.solo{background:var(--magenta);color:#fff;box-shadow:0 6px 0 #8a1846}
+.menu-row .big small{font-size:11px}
+.side #game{grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) auto}
+.side #arena{grid-row:1;grid-column:1 / 3}
+.side #slotA{grid-row:2;grid-column:1}
+.side #slotB{grid-row:2;grid-column:2;transform:none;border-left:2px solid var(--line)}
+.side .buttons{grid-template-columns:repeat(3,minmax(0,1fr))}
+.side .btn{height:clamp(40px,6.5vh,52px)}
+.side #select{grid-template-rows:1fr;grid-template-columns:1fr 1fr}
+.side #pickA{order:1}
+.side .cards{grid-template-columns:repeat(4,minmax(0,1fr))}
+.side .picker.top{transform:none;border-top:0;border-left:2px dashed var(--line);order:2}
+.side #pause{grid-template-rows:1fr} .side #pzB{display:none}
 h2{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(26px,6vw,40px);color:var(--gold)}
 .roster{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:100%}
 .roster figure{margin:0;display:flex;flex-direction:column;gap:4px;align-items:center;min-width:0}
@@ -96,9 +120,9 @@ h2{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(26px,6vw,
   background:linear-gradient(to bottom,#1b1944,#0c0b25);border-top:2px solid var(--line)}
 .panel.top{transform:rotate(180deg)}
 #slotB{grid-row:1} #arena{grid-row:2} #slotA{grid-row:3}
-.online #slotB{display:none}
+.single #slotB{display:none}
 .info{display:flex;align-items:center;gap:10px;max-width:680px;width:100%;margin:0 auto}
-.online .info{display:none}
+.single .info{display:none}
 .name{font-family:var(--display);font-size:clamp(12px,2.8vw,18px);white-space:nowrap}
 .bars{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}
 .bar{height:12px;border-radius:4px;background:rgba(0,0,0,.5);overflow:hidden;border:1px solid rgba(255,255,255,.15)}
@@ -138,15 +162,15 @@ h2{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(26px,6vw,
 #cv{display:block;width:100%;height:100%}
 #hudOn{display:none;position:absolute;top:8px;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));
   grid-template-columns:1fr 1fr;gap:18px;pointer-events:none}
-.online #hudOn{display:grid}
+.single #hudOn{display:grid}
 .hb{display:flex;flex-direction:column;gap:3px;min-width:0}
 .hb .hn{font-family:var(--display);font-size:13px;text-shadow:0 2px 0 #000}
 .hb.r{align-items:flex-end}
 .hb .bar{width:100%}
 .hb.r .bar i{margin-left:auto}
 #select{position:absolute;inset:0;display:grid;grid-template-rows:1fr 1fr;background:rgba(8,7,26,.9);z-index:5}
-.online #select{grid-template-rows:1fr}
-.online #pickB{display:none}
+.single #select{grid-template-rows:1fr}
+.single #pickB{display:none}
 .picker{display:flex;flex-direction:column;justify-content:center;gap:8px;min-height:0;overflow:hidden;padding-block:10px;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .picker.top{transform:rotate(180deg);border-top:2px dashed var(--line)}
@@ -186,7 +210,8 @@ h2{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(26px,6vw,
     <h1>Mega Bagarre<br><span class="party">Party</span></h1>
     <div class="roster" id="roster"></div>
     <div class="menu">
-      <button class="big" id="bLocal">Sur la même tablette<small>Posez-la à plat entre vous deux</small></button>
+      <button class="big solo" id="bSolo">1 joueur<small>Contre l’ordinateur</small></button>
+      <div class="menu-row"><button class="big" id="bSide">Côte à côte<small>Tablette à l’horizontale</small></button><button class="big" id="bLocal">Face à face<small>Tablette posée à plat</small></button></div>
       <button class="big alt" id="bOnline">Deux téléphones<small>Chacun sur son écran, à distance</small></button>
       <div class="menu-row"><button class="big ghost" id="bSettings">Paramètres</button><button class="big ghost" id="bInstallMenu" hidden>Installer le jeu</button></div>
     </div>
@@ -204,6 +229,7 @@ h2{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(26px,6vw,
       <div class="set"><label for="optVoice">Voix qui annonce les coups<small>Utilise la voix française de l’appareil</small></label><input type="checkbox" class="sw" id="optVoice"></div>
       <div class="set"><label for="optVib">Vibrations<small>Sur les téléphones Android</small></label><input type="checkbox" class="sw" id="optVib"></div>
       <div class="set"><label for="optItems">Cœurs et ballons qui tombent</label><input type="checkbox" class="sw" id="optItems"></div>
+      <div class="set"><span class="lab">Ordinateur (mode 1 joueur)</span><div class="seg" data-opt="cpu"><button data-v="facile">Facile</button><button data-v="normal">Normal</button><button data-v="difficile">Difficile</button></div></div>
       <div class="set"><span class="lab">Vie au départ</span><div class="seg" data-opt="hp"><button data-v="70">Courte</button><button data-v="100">Normale</button><button data-v="150">Longue</button></div></div>
       <div class="set"><span class="lab">Esquive du coup spécial<small>Temps pour taper la suite</small></span><div class="seg" data-opt="dodge"><button data-v="facile">Facile</button><button data-v="normal">Normal</button><button data-v="difficile">Difficile</button></div></div>
       <div class="install" id="installBox"></div>
@@ -227,12 +253,17 @@ h2{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(26px,6vw,
   <section class="panel top" id="slotB"></section>
   <div id="arena">
     <canvas id="cv"></canvas>
+    <button id="bPause" aria-label="Pause" hidden>II</button>
     <div id="hudOn">
       <div class="hb" id="h0"><span class="hn"></span><div class="bar hp"><i></i></div><div class="bar en"><i></i></div></div>
       <div class="hb r" id="h1"><span class="hn"></span><div class="bar hp"><i></i></div><div class="bar en"><i></i></div></div>
     </div>
   </div>
   <section class="panel bottom" id="slotA"></section>
+  <div id="pause" hidden>
+    <div class="pz top" id="pzB"><b>Pause</b><div class="acts"><button class="main" data-req="resume">Reprendre</button><button data-req="rematch">Recommencer</button><button data-req="chars">Changer de perso</button><button data-req="menu">Quitter</button></div></div>
+    <div class="pz " id="pzA"><b>Pause</b><div class="acts"><button class="main" data-req="resume">Reprendre</button><button data-req="rematch">Recommencer</button><button data-req="chars">Changer de perso</button><button data-req="menu">Quitter</button></div></div>
+  </div>
   <div id="select" hidden>
     <div class="picker top" id="pickB"></div>
     <div class="picker" id="pickA"></div>
@@ -284,14 +315,14 @@ const STAGE_INFO = {
 };
 
 // ---------- Paramètres (gardés sur l'appareil) ----------
-const SET={sound:true,volume:.8,voice:true,vibrate:true,items:true,hp:100,dodge:'normal'};
+const SET={cpu:'normal',sound:true,volume:.8,voice:true,vibrate:true,items:true,hp:100,dodge:'normal'};
 try{ Object.assign(SET,JSON.parse(localStorage.getItem('mbp-settings')||'{}')); }catch(e){}
 function saveSet(){ try{ localStorage.setItem('mbp-settings',JSON.stringify(SET)); }catch(e){} if(master) master.gain.value=SET.sound?SET.volume:0; }
 const DODGE_MS={facile:3200,normal:2300,difficile:1600};
 
 // ---------- État ----------
-const G = {screen:'home', net:null, me:0, picks:[null,null], phase:'select', selT:0, mode:'intro', modeT:0, P:[null,null], sp:null, sa:null, winner:-1,
-  stagePick:'hasard', stage:'stade', items:[], throws:[], itemT:7000};
+const G = {screen:'home', layout:'face', net:null, me:0, picks:[null,null], phase:'select', selT:0, mode:'intro', modeT:0, P:[null,null], sp:null, sa:null, winner:-1,
+  paused:false, stagePick:'hasard', stage:'stade', items:[], throws:[], itemT:7000};
 let parts=[], floats=[], rings=[], bubbles=[], shake=0, now=0, last=0;
 const cam = {x:400, w:800};
 
@@ -403,8 +434,9 @@ const clampX = x => Math.max(50, Math.min(750, x));
 function startMatch(){
   G.P = [makeFighter(0,G.picks[0]), makeFighter(1,G.picks[1])];
   G.stage = G.stagePick==='hasard' ? STAGE_IDS[Math.random()*4|0] : G.stagePick;
-  G.phase='fight'; G.mode='intro'; G.modeT=0; G.sp=null; G.sa=null; G.winner=-1;
+  G.phase='fight'; G.mode='intro'; G.modeT=0; G.sp=null; G.sa=null; G.winner=-1; G.paused=false;
   G.items=[]; G.throws=[]; G.itemT=6000+Math.random()*3000;
+  cpu={next:now+1600,q:[],spDone:false,lastAtk:null};
   parts=[]; floats=[]; rings=[]; bubbles=[]; cam.x=400; cam.w=800;
 }
 function syncPreview(){
@@ -418,11 +450,13 @@ function syncPreview(){
 function sim(dt){
   if(G.phase==='select'){
     syncPreview();
-    if(G.picks[0] && G.picks[1]){ G.selT+=dt; if(G.selT>1100) startMatch(); } else G.selT=0;
+    if(G.picks[0] && G.picks[1]){ G.selT+=dt; if(G.selT>1500) startMatch(); } else G.selT=0;
     return;
   }
+  if(G.paused) return;
   G.modeT+=dt;
   const [A,B]=G.P;
+  if(G.mode==='fight'||G.mode==='special') cpuTick();
   switch(G.mode){
     case 'intro':
       if(G.modeT>1400){ G.mode='fight'; G.modeT=0; fx('float',(A.x+B.x)/2,GROUND-175,'COMBAT !','#ffc23d',46); fx('sfx','go'); fx('say','Combat !',1); }
@@ -501,7 +535,7 @@ function updateItems(dt){
   G.throws=G.throws.filter(t=>!t.done && t.x>-60 && t.x<860);
 }
 function press(i,a){
-  if(G.phase!=='fight') return;
+  if(G.phase!=='fight' || G.paused) return;
   const f=G.P[i]; if(!f) return;
   if(G.mode==='special'){ if(G.sp.d===i && (a==='punch'||a==='kick')) specialInput(a); return; }
   if(G.mode!=='fight') return;
@@ -546,6 +580,38 @@ function ko(w,l){
   G.mode='ko'; G.modeT=0; G.winner=w.idx;
   l.state='down'; l.t=0; l.dur=1; l.kv=w.dir*520; w.state='win'; w.t=0; w.dur=1;
   fx('shake',22); fx('float',(w.x+l.x)/2,GROUND-190,'K.O. !','#ff4d5e',60); fx('sfx','ko'); fx('sfx','cheer'); fx('say','K.O. !',.9);
+}
+// ---------- Ordinateur (mode 1 joueur) ----------
+const CPU={facile:{react:800,reflex:140,dodge:.15,atk:.5,def:.2,gap:230},normal:{react:480,reflex:70,dodge:.4,atk:.7,def:.55,gap:170},difficile:{react:260,reflex:25,dodge:.65,atk:.85,def:.88,gap:120}};
+let cpu={next:0,q:[],spDone:false,lastAtk:null};
+function cpuTick(){
+  if(G.layout!=='solo' || G.net) return;
+  const me=G.P[1], op=G.P[0], L=CPU[SET.cpu]||CPU.normal;
+  while(cpu.q.length && now>=cpu.q[0].at){ press(1,cpu.q.shift().a); if(G.mode!=='fight'&&G.mode!=='special') return; }
+  if(G.mode==='special'){
+    if(G.sp && G.sp.d===1 && !cpu.spDone){
+      cpu.spDone=true; cpu.q=[]; const ok=Math.random()<L.def, gap=ok?(G.sp.win*.72)/6:G.sp.win/4.2;
+      SEQ.forEach((a,i)=>{ if(ok||i<4) cpu.q.push({a,at:now+250+i*gap}); });
+    }
+    return;
+  }
+  cpu.spDone=false;
+  if(G.mode!=='fight') return;
+  if(['punch','kick','slide'].includes(op.state) && !op.hitDone){
+    const id=op.state+Math.round(now-op.t);
+    if(cpu.lastAtk!==id){ cpu.lastAtk=id;
+      if(Math.random()<L.dodge && Math.abs(op.x-me.x)<190){ const c=op.state==='slide'?'jump':op.state==='punch'?(Math.random()<.5?'slide':'dodge'):'dodge'; cpu.q.push({a:c,at:now+L.reflex}); return; } }
+  }
+  if(cpu.q.length || now<cpu.next) return;
+  cpu.next=now+L.react*(.6+Math.random()*.8);
+  if(me.state!=='idle') return;
+  const dist=Math.abs(op.x-me.x);
+  const h=G.items.find(i=>i.k==='heart' && i.y>=GROUND-130);
+  if(h && Math.abs(h.x-me.x)<44){ press(1,'jump'); return; }
+  if(me.hold){ press(1,'punch'); return; }
+  if(me.en>=100){ cpu.q=[{a:'punch',at:now},{a:'punch',at:now+L.gap},{a:'kick',at:now+2*L.gap}]; return; }
+  if(dist<150 && Math.random()<L.atk){ const r=Math.random(); press(1,r<.5?'punch':r<.82?'kick':'slide'); return; }
+  if(Math.random()<.05 && me.hp>op.hp) press(1,'taunt');
 }
 function startSpecial(f){
   const d=G.P[1-f.idx];
@@ -661,6 +727,7 @@ function voltBeam(){
 
 // ---------- Effets visuels calculés localement ----------
 function visTick(dt){
+  if(G.paused && G.phase==='fight') return;
   for(const f of G.P){
     if(!f) continue;
     if(f.state==='slide' && G.mode==='fight'){
@@ -1339,7 +1406,7 @@ function screenText(text,size,col,yFrac){
   const fs=Math.round(Math.min(size,cw*.085));
   ctx.font=`${fs}px Bungee, Impact, sans-serif`; ctx.textAlign='center'; ctx.textBaseline='middle';
   ctx.lineWidth=fs/6; ctx.strokeStyle='#0a0920'; ctx.fillStyle=col;
-  const copies = G.net ? [[ch*yFrac,0]] : [[ch*yFrac,0],[ch*(1-yFrac),Math.PI]];
+  const copies = (G.net||G.layout!=='face') ? [[ch*yFrac,0]] : [[ch*yFrac,0],[ch*(1-yFrac),Math.PI]];
   for(const [yy,rot] of copies){ ctx.save(); ctx.translate(cw/2,yy); ctx.rotate(rot); ctx.strokeText(text,0,0); ctx.fillText(text,0,0); ctx.restore(); }
 }
 
@@ -1389,7 +1456,7 @@ function draw(){
   }
   ctx.globalAlpha=1;
   for(const b of bubbles){ const f=G.P[b.i]; if(f) drawBubble(f,b.text,b.life); }
-  if(G.net && G.P[G.me] && G.phase==='fight'){
+  if((G.net||G.layout==='solo') && G.P[G.me] && G.phase==='fight'){
     const f=G.P[G.me], yy=GROUND-128*f.scale-18+Math.sin(now/200)*3;
     ctx.fillStyle='#3fd0ff'; ctx.beginPath(); ctx.moveTo(f.x-6,yy); ctx.lineTo(f.x+6,yy); ctx.lineTo(f.x,yy+8); ctx.closePath(); ctx.fill();
     ctx.font='13px Bungee, Impact, sans-serif'; ctx.textAlign='center'; ctx.fillText('TOI',f.x,yy-9);
@@ -1399,13 +1466,13 @@ function draw(){
     if(G.mode==='special' && G.sp){
       ctx.fillStyle='rgba(8,6,20,.5)'; ctx.fillRect(0,0,cw,ch);
       world(); drawFighter(G.P[G.sp.a]); ctx.setTransform(dpr,0,0,dpr,0,0);
-      screenText('COUP SPÉCIAL !',40+Math.sin(now/70)*2,'#ffc23d',G.net?.3:.66);
+      screenText('COUP SPÉCIAL !',40+Math.sin(now/70)*2,'#ffc23d',(G.net||G.layout!=='face')?.3:.66);
       const left=Math.max(0,G.sp.win-G.modeT), bw=Math.min(300,cw*.6);
       ctx.fillStyle='#3a3160'; ctx.fillRect(cw/2-bw/2,ch*.5-4,bw,8);
       ctx.fillStyle='#ffc23d'; ctx.fillRect(cw/2-bw/2,ch*.5-4,bw*left/G.sp.win,8);
     }
-    if(G.mode==='intro') screenText(G.modeT<700?STAGE_INFO[G.stage].name.toUpperCase():'PRÊTS ?',44,'#ffc23d',G.net?.32:.68);
-    if(G.mode==='over' && G.winner>=0) screenText(CHARS[G.P[G.winner].cid].name.toUpperCase()+' GAGNE !',40,'#ffc23d',G.net?.32:.68);
+    if(G.mode==='intro') screenText(G.modeT<700?STAGE_INFO[G.stage].name.toUpperCase():'PRÊTS ?',44,'#ffc23d',(G.net||G.layout!=='face')?.32:.68);
+    if(G.mode==='over' && G.winner>=0) screenText(CHARS[G.P[G.winner].cid].name.toUpperCase()+' GAGNE !',40,'#ffc23d',(G.net||G.layout!=='face')?.32:.68);
   }
 }
 
@@ -1435,13 +1502,13 @@ const portraits=[];
 const PFAKE={}; ORDER.forEach((c,i)=>PFAKE[c]={idx:i,cid:c,x:0,dir:1,state:'idle',t:0,dur:0,en:0,flash:0,scale:CHARS[c].scale,walking:false,wk:0,hold:null});
 $('#roster').innerHTML=ORDER.map(c=>`<figure><canvas class="pc c-${c}"></canvas><figcaption>${CHARS[c].name}</figcaption></figure>`).join('');
 $('#roster').querySelectorAll('canvas').forEach((el,i)=>portraits.push({cv:el,cid:ORDER[i]}));
-const DEFAULT_NOTE='Poing : rapide · Pied : fort · Narguer : remplit un peu la jauge · Jauge pleine : Poing, Poing, Pied · Saute pour attraper les cœurs';
+const DEFAULT_NOTE='Pause : bouton II ou Échap · Poing : rapide · Pied : fort · Narguer : remplit un peu la jauge · Jauge pleine : Poing, Poing, Pied · Saute pour attraper les cœurs';
 $('#homeNote').textContent=DEFAULT_NOTE;
 
 const pickers={A:{el:$('#pickA'),idx:0},B:{el:$('#pickB'),idx:1}};
 for(const k of ['A','B']){
   const p=pickers[k];
-  p.el.innerHTML=`<div class="pk-head"><b class="pk-title"></b><span class="pk-status"></span></div>
+  p.el.innerHTML=`<div class="pk-head"><b class="pk-title"></b><span class="pk-status"></span><button class="pk-back" data-req="menu">Quitter</button></div>
     <div class="cards">${ORDER.map(c=>`<button class="card c-${c}" data-c="${c}"><canvas class="pc"></canvas><span class="cn">${CHARS[c].name}</span><span class="cs">${CHARS[c].special}</span></button>`).join('')}</div>
     <div class="stages"><span class="stl">Décor</span>${['stade','toit','temple','plage','hasard'].map(s=>`<button class="stg" data-s="${s}" style="background:${STAGE_INFO[s].sw}">${STAGE_INFO[s].name}</button>`).join('')}</div>`;
   p.title=p.el.querySelector('.pk-title'); p.status=p.el.querySelector('.pk-status');
@@ -1492,10 +1559,12 @@ function updatePanel(slot){
 function updatePicker(p,idx){
   p.idx=idx;
   const mine=G.picks[idx], other=G.picks[1-idx];
-  const key=[mine,other,!!G.net,G.stagePick].join('|');
+  const key=[mine,other,!!G.net,G.layout,G.stagePick].join('|');
   setOnce(p,'k',key,()=>{
-    p.title.textContent=G.net?'Choisis ton combattant':`Joueur ${idx+1} : choisis ton combattant`;
-    p.status.textContent = mine&&other ? 'C’est parti !' : mine ? 'Prêt ! On attend l’autre joueur…' : 'Touche un personnage';
+    const one=G.net||G.layout==='solo';
+    p.title.textContent=one?'Choisis ton combattant':`Joueur ${idx+1} : choisis ton combattant`;
+    p.status.textContent = G.layout==='solo'&&!G.net ? (mine&&other ? `L’ordinateur prend ${CHARS[other].name}. C’est parti !` : 'Touche un personnage, puis un décor')
+      : mine&&other ? 'C’est parti !' : mine ? 'Prêt ! On attend l’autre joueur…' : 'Touche un personnage';
     p.cards.forEach(b=>{ b.classList.toggle('sel',b.dataset.c===mine); b.classList.toggle('taken',b.dataset.c===other); });
     p.stg.forEach(b=>b.classList.toggle('sel',b.dataset.s===G.stagePick));
   });
@@ -1503,7 +1572,7 @@ function updatePicker(p,idx){
 function updateHudOn(){
   for(let i=0;i<2;i++){
     const f=G.P[i], el=$('#h'+i); if(!f) continue;
-    const nm=CHARS[f.cid].name+(i===G.me?' (toi)':'')+(f.hold?' · ballon':'');
+    const nm=CHARS[f.cid].name+(i===G.me?' (toi)':G.layout==='solo'&&!G.net?' (ordi)':'')+(f.hold?' · ballon':'');
     setOnce(uiKey,'hn'+i,nm,()=>{ el.querySelector('.hn').textContent=nm; });
     const hp=el.querySelector('.bar.hp i'); hp.style.width=(f.hp/f.max*100)+'%'; hp.style.background=f.hp/f.max>.3?'var(--hp)':'var(--hplow)';
     el.querySelector('.bar.en i').style.width=f.en+'%'; el.querySelector('.bar.en').classList.toggle('full',f.en>=100);
@@ -1511,19 +1580,25 @@ function updateHudOn(){
 }
 function ui(){
   setOnce(uiKey,'screen',G.screen,()=>{ document.body.dataset.screen=G.screen; requestAnimationFrame(resize); });
-  const online=!!G.net;
+  const online=!!G.net, single=online||G.layout==='solo', side=!online&&G.layout==='side';
   setOnce(uiKey,'online',online,()=>{ document.body.classList.toggle('online',online); requestAnimationFrame(resize); });
+  setOnce(uiKey,'single',single,()=>{ document.body.classList.toggle('single',single); requestAnimationFrame(resize); });
+  setOnce(uiKey,'side',side,()=>{ document.body.classList.toggle('side',side); requestAnimationFrame(resize); });
   if(G.screen!=='game') return;
   slots.A.idx = online?G.me:0;
   const sel=G.phase==='select';
   setOnce(uiKey,'sel',sel,()=>{ $('#select').hidden=!sel; });
-  if(sel){ updatePicker(pickers.A,online?G.me:0); if(!online) updatePicker(pickers.B,1); }
-  updatePanel(slots.A); if(!online) updatePanel(slots.B);
-  if(online) updateHudOn();
+  if(sel){ updatePicker(pickers.A,online?G.me:0); if(!single) updatePicker(pickers.B,1); }
+  const canPause=G.phase==='fight' && G.mode!=='over' && G.mode!=='ko';
+  setOnce(uiKey,'pbtn',canPause&&!G.paused,()=>{ $('#bPause').hidden=!(canPause&&!G.paused); });
+  setOnce(uiKey,'pz',G.phase==='fight'&&G.paused,()=>{ $('#pause').hidden=!(G.phase==='fight'&&G.paused); });
+  updatePanel(slots.A); if(!single) updatePanel(slots.B);
+  if(single) updateHudOn();
 }
 
 // ---------- Actions des joueurs ----------
 function input(idx,a){
+  if(!G.net && G.layout==='solo' && idx!==0) return;
   for(const s of [slots.A,slots.B]){ if(s.idx===idx && s.btns[a]){ const b=s.btns[a]; b.classList.add('on'); setTimeout(()=>b.classList.remove('on'),110); } }
   if(G.net==='guest') send({ty:'in',a}); else press(idx,a);
 }
@@ -1531,15 +1606,19 @@ function pickFor(idx,c){ if(G.net==='guest'){ send({ty:'pick',c}); return; } pic
 function pickChar(idx,c){
   if(G.phase!=='select' || !CHARS[c] || G.picks[1-idx]===c) return;
   G.picks[idx]=c; G.selT=0; fx('sfx','select'); fx('say',CHARS[c].name,CHARS[c].pitch);
+  if(G.layout==='solo' && idx===0){ const opts=ORDER.filter(x=>x!==c); if(!G.picks[1]||G.picks[1]===c) G.picks[1]=opts[Math.random()*opts.length|0]; }
 }
 function stageFor(s){ if(G.net==='guest'){ send({ty:'stage',s}); return; } setStagePick(s); }
 function setStagePick(s){ if(G.phase!=='select' || !STAGE_INFO[s]) return; G.stagePick=s; G.selT=0; fx('sfx','select'); }
 function requestAct(a){
   if(a==='menu'){ goHome(''); return; }
+  if(a==='pause'||a==='resume'){ if(G.net==='guest') send({ty:'pause',v:a==='pause'}); else setPause(a==='pause'); return; }
   if(G.net==='guest') send({ty:'req',a}); else doReq(a);
 }
+function setPause(v){ if(G.phase!=='fight' || G.mode==='over') v=false; if(G.paused!==v){ G.paused=v; fx('sfx','select'); } }
 function doReq(a){
-  if(G.phase!=='fight' || G.mode!=='over') return;
+  if(G.phase!=='fight' || (G.mode!=='over' && !G.paused)) return;
+  G.paused=false;
   if(a==='rematch') startMatch();
   else if(a==='chars'){ G.picks=[null,null]; G.phase='select'; G.selT=0; G.P=[null,null]; }
 }
@@ -1548,10 +1627,18 @@ function goHome(note){
   G.screen='home'; G.phase='select'; G.picks=[null,null]; G.P=[null,null];
   const n=$('#homeNote'); n.textContent=note||DEFAULT_NOTE; n.classList.toggle('warn',!!note);
 }
-$('#bLocal').addEventListener('click',()=>{ G.net=null; G.me=0; G.picks=[null,null]; G.P=[null,null]; G.phase='select'; G.screen='game'; });
+$('#bPause').addEventListener('click',()=>requestAct('pause'));
+$('#pause').addEventListener('click',e=>{ const b=e.target.closest('[data-req]'); if(b) requestAct(b.dataset.req); });
+$('#select').addEventListener('click',e=>{ const b=e.target.closest('[data-req]'); if(b) requestAct(b.dataset.req); });
+document.addEventListener('visibilitychange',()=>{ if(document.hidden && G.screen==='game' && G.phase==='fight' && G.mode!=='over' && !G.paused) requestAct('pause'); });
+function startLocal(layout){ G.net=null; G.layout=layout; G.me=0; G.picks=[null,null]; G.P=[null,null]; G.phase='select'; G.paused=false; G.screen='game'; }
+$('#bLocal').addEventListener('click',()=>startLocal('face'));
+$('#bSide').addEventListener('click',()=>startLocal('side'));
+$('#bSolo').addEventListener('click',()=>startLocal('solo'));
 $('#bOnline').addEventListener('click',()=>{ G.screen='lobby'; lobbyStatus(''); });
 $('#bBack').addEventListener('click',()=>goHome(''));
 addEventListener('keydown',e=>{
+  if(G.screen==='game' && G.phase==='fight' && (e.key==='Escape'||e.code==='Space') && !e.repeat){ e.preventDefault(); requestAct(G.paused?'resume':'pause'); return; }
   if(G.screen!=='game' || G.phase!=='fight' || e.repeat) return;
   const m=CODES[e.code]; if(!m) return;
   e.preventDefault(); input(G.net?G.me:m[0], ACTIONS[m[1]][0]);
@@ -1613,7 +1700,7 @@ $('#bJoin').addEventListener('click',join);
 $('#code').addEventListener('keydown',e=>{ if(e.key==='Enter') join(); });
 function startOnline(role){
   clearTimeout(connTimer);
-  G.net=role; G.me=role==='host'?0:1; G.picks=[null,null]; G.P=[null,null]; G.phase='select'; G.screen='game'; outbox=[];
+  G.net=role; G.layout='online'; G.me=role==='host'?0:1; G.picks=[null,null]; G.P=[null,null]; G.phase='select'; G.screen='game'; outbox=[];
 }
 function send(o){ if(conn && conn.open){ try{ conn.send(o); }catch(e){} } }
 function onData(m){
@@ -1623,17 +1710,18 @@ function onData(m){
     else if(m.ty==='pick') pickChar(1,m.c);
     else if(m.ty==='stage') setStagePick(m.s);
     else if(m.ty==='req' && (m.a==='rematch'||m.a==='chars')) doReq(m.a);
+    else if(m.ty==='pause') setPause(!!m.v);
   } else if(G.net==='guest' && m.ty==='s') applySnap(m);
 }
 function snapshot(){
-  return {ty:'s',ph:G.phase,mode:G.mode,mt:Math.round(G.modeT),pk:G.picks,w:G.winner,st:G.stage,sk:G.stagePick,
+  return {ty:'s',pz:G.paused?1:0,ph:G.phase,mode:G.mode,mt:Math.round(G.modeT),pk:G.picks,w:G.winner,st:G.stage,sk:G.stagePick,
     sp:G.sp?[G.sp.a,G.sp.prog,G.sp.win]:null, sa:G.sa?[G.sa.a,Math.round(G.sa.t),G.sa.dodged?1:0,G.sa.hit?1:0]:null,
     f:G.P.map(f=>f?[Math.round(f.x*10)/10,f.dir,f.state,Math.round(f.t),Math.round(f.dur),f.hp,f.en,Math.round(f.flash*100)/100,f.walking?1:0,f.cid,f.hold,f.max]:null),
     it:G.items.map(i=>[i.k,Math.round(i.x),Math.round(i.y)]), th:G.throws.map(t=>[Math.round(t.x),Math.round(t.y),Math.round(t.rot*10)/10]),
     fx:outbox.splice(0)};
 }
 function applySnap(m){
-  G.phase=m.ph; G.mode=m.mode; G.modeT=m.mt; G.picks=m.pk; G.winner=m.w;
+  G.paused=!!m.pz; G.phase=m.ph; G.mode=m.mode; G.modeT=m.mt; G.picks=m.pk; G.winner=m.w;
   if(STAGE_INFO[m.st]) G.stage=m.st; if(STAGE_INFO[m.sk]) G.stagePick=m.sk;
   G.sp=m.sp?{a:m.sp[0],d:1-m.sp[0],prog:m.sp[1],win:m.sp[2]}:null;
   G.sa=m.sa?{a:m.sa[0],d:1-m.sa[0],t:m.sa[1],dodged:!!m.sa[2],hit:!!m.sa[3]}:null;
@@ -1650,6 +1738,7 @@ function applySnap(m){
   (m.fx||[]).forEach(applyFx);
 }
 function guestTick(dt){
+  if(G.paused && G.phase==='fight') return;
   G.modeT+=dt; if(G.sa) G.sa.t+=dt;
   for(const f of G.P){
     if(!f) continue;
