@@ -2490,7 +2490,7 @@ function loadPeer(){
 const OFFLINE_MSG=/github\.io$/.test(location.hostname)?'Impossible de charger l’outil de connexion. Vérifie qu’Internet marche sur le téléphone, puis réessaie.':'Impossible de se connecter. Le mode deux téléphones marche seulement sur le site du jeu (pataush.github.io), avec Internet sur les deux téléphones.';
 function canOnline(){ if(!window.RTCPeerConnection){ lobbyStatus(OFFLINE_MSG); return false; } return true; }
 function randCode(){ const L='ABCDEFGHJKLMNPQRSTUVWXYZ'; let s=''; for(let i=0;i<4;i++) s+=L[Math.random()*L.length|0]; return s; }
-function cleanupPeer(){ clearTimeout(connTimer); try{ conn && conn.close(); }catch(e){} try{ peer && peer.destroy(); }catch(e){} conn=null; peer=null; }
+function cleanupPeer(){ clearTimeout(connTimer); try{ conn && conn.close(); }catch(e){} try{ peer && peer.destroy(); }catch(e){} conn=null; peer=null; relayStop(); hostCode=null; if(typeof join==='function') join.cur=null; }
 function leaveOnline(){ cleanupPeer(); G.net=null; }
 const SERVER_MSG='Le serveur de connexion ne répond pas. Vérifie qu’Internet marche sur le téléphone, puis réessaie dans un moment.';
 const LINK_MSG='Les deux téléphones n’arrivent pas à se relier. Essayez de les mettre sur le même Wi-Fi (ou les deux en 4G/5G), puis recommencez.';
@@ -2508,43 +2508,137 @@ async function iceConfig(){
   }catch(e){}
   return {iceServers:ice};
 }
-async function host(){
-  if(!canOnline()) return;
-  cleanupPeer(); lobbyStatus('Préparation de la partie…');
-  try{ await loadPeer(); }catch(e){ lobbyStatus(OFFLINE_MSG); return; }
-  const code=randCode();
-  const config=await iceConfig(); peerUp=false;
-  try{ peer=new Peer(PREFIX+code.toLowerCase(),{debug:0,config}); }catch(e){ lobbyStatus(OFFLINE_MSG); return; }
-  armTimeout();
-  peer.on('open',()=>{ clearTimeout(connTimer); peerUp=true;
-    const base=onSite ? location.origin+location.pathname : SITE;
-    lobbyStatus(`L’autre joueur scanne ce QR code avec l’appareil photo de son téléphone :${qrSvg(base+'#join-'+code,210)}ou tape le code <b>${code}</b>On attend qu’il rejoigne…`); });
-  peer.on('connection',c=>{
-    if(conn){ c.close(); return; }
-    conn=c; lobbyStatus('L’autre joueur arrive, connexion…'); armTimeout();
-    c.on('open',()=>{ clearTimeout(connTimer); startOnline('host'); });
-    c.on('error',()=>{});
-    c.on('data',onData);
-    c.on('close',()=>{ if(G.net) goHome('L’autre joueur s’est déconnecté.'); });
+// ---------- Relais Internet (plan B quand la liaison directe entre téléphones ne passe pas) ----------
+// Petit client MQTT sur WebSocket : les deux téléphones échangent leurs messages via un serveur public.
+const BROKERS=window.MBP_BROKERS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
+const TOPIC='megabagarre/v1/';
+const enc8=new TextEncoder(), dec8=new TextDecoder();
+function mqttLen(n){ const o=[]; do{ let b=n%128; n=Math.floor(n/128); if(n>0) b|=128; o.push(b); }while(n>0); return o; }
+function mqttStr(s){ const b=enc8.encode(s); return [b.length>>8,b.length&255,...b]; }
+function mqttPkt(type,body){ return new Uint8Array([type,...mqttLen(body.length),...body]); }
+function mqttClient(url){
+  return new Promise((res,rej)=>{
+    let ws; try{ ws=new WebSocket(url,'mqtt'); }catch(e){ return rej(e); }
+    ws.binaryType='arraybuffer';
+    const cl={url,subs:{},alive:true,onclose:null,
+      sub(t,f){ this.subs[t]=f; const id=1+(Math.random()*60000|0); this.raw(mqttPkt(0x82,[id>>8,id&255,...mqttStr(t),0])); },
+      pub(t,o){ const p=enc8.encode(JSON.stringify(o)); this.raw(mqttPkt(0x30,[...mqttStr(t),...p])); },
+      raw(b){ if(ws.readyState===1) try{ ws.send(b); }catch(e){} },
+      end(){ this.alive=false; clearInterval(ping); try{ this.raw(new Uint8Array([0xE0,0])); ws.close(); }catch(e){} }};
+    let buf=new Uint8Array(0), ok=false, ping=0;
+    const to=setTimeout(()=>{ if(!ok){ try{ ws.close(); }catch(e){} rej(new Error('timeout')); } },6000);
+    ws.onopen=()=>{ const id='mbp'+Math.random().toString(36).slice(2,10);
+      ws.send(mqttPkt(0x10,[...mqttStr('MQTT'),4,2,0,40,...mqttStr(id)])); };
+    ws.onmessage=e=>{
+      const d=new Uint8Array(e.data), nb=new Uint8Array(buf.length+d.length); nb.set(buf); nb.set(d,buf.length); buf=nb;
+      while(buf.length>=2){
+        let len=0,mul=1,i=1,b; do{ if(i>=buf.length) return; b=buf[i++]; len+=(b&127)*mul; mul*=128; }while(b&128);
+        if(buf.length<i+len) return;
+        const b0=buf[0], type=b0>>4, body=buf.slice(i,i+len); buf=buf.slice(i+len);
+        if(type===2){ ok=true; clearTimeout(to); ping=setInterval(()=>cl.raw(new Uint8Array([0xC0,0])),20000); res(cl); }
+        else if(type===3){ const tl=(body[0]<<8)|body[1], t=dec8.decode(body.subarray(2,2+tl)); let off=2+tl; if((b0>>1&3)>0) off+=2;
+          const f=cl.subs[t]; if(f) try{ f(JSON.parse(dec8.decode(body.subarray(off)))); }catch(err){} }
+      }
+    };
+    ws.onerror=()=>{};
+    ws.onclose=()=>{ clearTimeout(to); clearInterval(ping); if(!ok) rej(new Error('closed')); else if(cl.alive){ cl.alive=false; cl.onclose&&cl.onclose(); } };
   });
-  peer.on('error',e=>{ if(e.type==='unavailable-id') host(); else { cleanupPeer(); lobbyStatus(peerUp?LINK_MSG:SERVER_MSG); } });
+}
+// Une « connexion » relais qui se comporte comme celle de PeerJS : open, send(), close(), on('open'|'data'|'close')
+function relayConn(cl,outTopic,me){
+  const h={}, c={relay:true,open:false,last:Date.now(),
+    on(e,f){ (h[e]=h[e]||[]).push(f); return c; }, emit(e,a){ (h[e]||[]).forEach(f=>f(a)); },
+    send(o){ cl.pub(outTopic,{f:me,t:'d',d:o}); },
+    close(){ if(!c.open) return; c.open=false; cl.pub(outTopic,{f:me,t:'bye'}); clearInterval(c.hb); },
+    rx(m){ c.last=Date.now(); if(m.t==='d') c.emit('data',m.d); else if(m.t==='bye'){ if(c.open){ c.open=false; clearInterval(c.hb); c.emit('close'); } } },
+    up(){ c.open=true; c.last=Date.now(); c.hb=setInterval(()=>{ cl.pub(outTopic,{f:me,t:'p'}); if(Date.now()-c.last>12000 && c.open){ c.open=false; clearInterval(c.hb); c.emit('close'); } },2000); c.emit('open'); }};
+  cl.onclose=()=>{ if(c.open){ c.open=false; clearInterval(c.hb); c.emit('close'); } };
+  return c;
+}
+let relays=[];
+function relayStop(){ relays.forEach(r=>r.end()); relays=[]; }
+// Créateur de la partie : écoute sur tous les relais à la fois
+function relayHost(code,onConn){
+  let any=0, tried=0;
+  return new Promise(res=>{
+    BROKERS.forEach(url=>mqttClient(url).then(cl=>{
+      if(!G||!hostCode||hostCode!==code){ cl.end(); return; }
+      relays.push(cl); any++; const conns={};
+      cl.sub(TOPIC+code+'/h',m=>{
+        if(!m||!m.f) return;
+        let c=conns[m.f];
+        if(m.t==='hello' && !c){ c=conns[m.f]=relayConn(cl,TOPIC+code+'/g/'+m.f,'h'); onConn(c); cl.pub(TOPIC+code+'/g/'+m.f,{f:'h',t:'welcome'}); c.up(); return; }
+        if(m.t==='hello' && c){ cl.pub(TOPIC+code+'/g/'+m.f,{f:'h',t:'welcome'}); return; }
+        if(c) c.rx(m);
+      });
+      res(true);
+    }).catch(()=>{}).finally(()=>{ if(++tried===BROKERS.length && !any) res(false); }));
+  });
+}
+// Celui qui rejoint : premier relais qui répond, on dit bonjour jusqu'à la réponse
+async function relayJoin(code){
+  const me=Math.random().toString(36).slice(2,10);
+  for(const url of BROKERS){
+    let cl; try{ cl=await mqttClient(url); }catch(e){ continue; }
+    relays.push(cl);
+    const ok=await new Promise(res=>{
+      const c=relayConn(cl,TOPIC+code+'/h',me); let n=0;
+      cl.sub(TOPIC+code+'/g/'+me,m=>{ if(!m) return; if(m.t==='welcome'){ if(!c.open){ clearInterval(iv); res(c); } return; } c.rx(m); });
+      const iv=setInterval(()=>{ if(++n>8){ clearInterval(iv); res(null); return; } cl.pub(TOPIC+code+'/h',{f:me,t:'hello'}); },700);
+      cl.pub(TOPIC+code+'/h',{f:me,t:'hello'});
+    });
+    if(ok) return ok;
+    cl.end(); relays=relays.filter(r=>r!==cl);
+  }
+  return null;
+}
+let hostCode=null;
+// Une seule connexion gagne : la liaison directe (PeerJS) ou le relais, la première qui s'ouvre
+function useConn(c,role){
+  c.on('open',()=>{ if(conn && conn!==c && conn.open){ try{ c.close(); }catch(e){} return; }
+    conn=c; clearTimeout(connTimer); startOnline(role); });
+  c.on('data',d=>{ if(c===conn) onData(d); });
+  c.on('close',()=>{ if(c===conn && G.net) goHome('L’autre joueur s’est déconnecté.'); });
+  if(c.on && typeof c.on==='function') c.on('error',()=>{});
+}
+async function host(){
+  cleanupPeer(); lobbyStatus('Préparation de la partie…');
+  const code=randCode(); hostCode=code; let shown=false;
+  const show=()=>{ if(shown||hostCode!==code) return; shown=true; clearTimeout(connTimer);
+    const base=onSite ? location.origin+location.pathname : SITE;
+    lobbyStatus(`L’autre joueur scanne ce QR code avec l’appareil photo de son téléphone :${qrSvg(base+'#join-'+code,210)}ou tape le code <b>${code}</b>On attend qu’il rejoigne…`); };
+  clearTimeout(connTimer); connTimer=setTimeout(()=>{ if(!shown){ cleanupPeer(); lobbyStatus(SERVER_MSG); } },15000);
+  relayHost(code,c=>{ lobbyStatus('L’autre joueur arrive, connexion…'); useConn(c,'host'); }).then(ok=>{ if(ok) show(); });
+  if(window.RTCPeerConnection) loadPeer().then(async()=>{
+    if(hostCode!==code) return;
+    const config=await iceConfig();
+    try{ peer=new Peer(PREFIX+code.toLowerCase(),{debug:0,config}); }catch(e){ return; }
+    peer.on('open',show);
+    peer.on('connection',c=>{ if(conn && conn.open){ c.close(); return; } useConn(c,'host'); });
+    peer.on('error',()=>{});
+  }).catch(()=>{});
 }
 async function join(){
   const code=$('#code').value.trim().toUpperCase();
   if(code.length!==4){ lobbyStatus('Tape le code à 4 lettres donné par l’autre joueur.'); return; }
-  if(!canOnline()) return;
-  cleanupPeer(); lobbyStatus('Connexion…');
-  try{ await loadPeer(); }catch(e){ lobbyStatus(OFFLINE_MSG); return; }
-  const config=await iceConfig(); peerUp=false;
-  try{ peer=new Peer({debug:0,config}); }catch(e){ lobbyStatus(OFFLINE_MSG); return; }
-  armTimeout();
-  peer.on('open',()=>{ peerUp=true; lobbyStatus('Connexion à l’autre téléphone…');
-    conn=peer.connect(PREFIX+code.toLowerCase(),{reliable:true,serialization:'json'});
-    conn.on('open',()=>startOnline('guest'));
-    conn.on('data',onData);
-    conn.on('close',()=>{ if(G.net) goHome('L’autre joueur s’est déconnecté.'); });
-  });
-  peer.on('error',e=>{ cleanupPeer(); lobbyStatus(e.type==='peer-unavailable'?'Aucune partie avec ce code. Vérifie les lettres, ou recrée la partie sur l’autre téléphone.':peerUp?LINK_MSG:SERVER_MSG); });
+  cleanupPeer(); lobbyStatus('Connexion…'); hostCode=null;
+  const myTry=Symbol(); join.cur=myTry; let relayOn=false;
+  const done=()=>join.cur!==myTry || (conn && conn.open);
+  // Plan B : le relais, lancé tout de suite si la liaison directe est impossible, sinon au bout de 4 secondes
+  const startRelay=()=>{ if(relayOn||done()) return; relayOn=true; lobbyStatus('Connexion par Internet…');
+    relayJoin(code).then(c=>{ if(join.cur!==myTry){ c&&c.close(); return; }
+      if(!c){ if(!done()){ cleanupPeer(); lobbyStatus('Aucune partie trouvée avec le code '+code+'. Vérifie les lettres, ou recrée la partie sur l’autre téléphone.'); } return; }
+      if(done()){ c.close(); return; } useConn(c,'guest'); c.up(); }); };
+  clearTimeout(connTimer); connTimer=setTimeout(()=>{ if(!done()){ cleanupPeer(); lobbyStatus(LINK_MSG); } },25000);
+  setTimeout(startRelay,4000);
+  if(!window.RTCPeerConnection){ startRelay(); return; }
+  try{ await loadPeer(); }catch(e){ startRelay(); return; }
+  if(join.cur!==myTry) return;
+  const config=await iceConfig();
+  try{ peer=new Peer({debug:0,config}); }catch(e){ startRelay(); return; }
+  peer.on('open',()=>{ if(done()) return; lobbyStatus('Connexion à l’autre téléphone…');
+    const c=peer.connect(PREFIX+code.toLowerCase(),{reliable:true,serialization:'json'}); useConn(c,'guest'); });
+  peer.on('error',()=>startRelay());
 }
 $('#bHost').addEventListener('click',host);
 $('#bJoin').addEventListener('click',join);
@@ -2708,7 +2802,7 @@ function frame(ts){
   if(G.screen==='game'){
     if(G.net==='guest') guestTick(dt); else sim(dt);
     visTick(dt);
-    if(G.net==='host'){ sendT+=dt; if(sendT>=33){ sendT=0; send(snapshot()); } }
+    if(G.net==='host'){ sendT+=dt; if(sendT>=(conn&&conn.relay?50:33)){ sendT=0; send(snapshot()); } }
     if(cv.width<2) resize();
     draw();
   }
