@@ -2480,36 +2480,54 @@ let peer=null, conn=null, sendT=0, connTimer=0;
 const PREFIX='duel-au-stade-';
 function lobbyStatus(html){ $('#lobbyStatus').innerHTML=html; }
 function loadPeer(){
-  return new Promise((res,rej)=>{
-    if(window.Peer) return res();
-    const s=document.createElement('script'); s.src='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
-    s.onload=()=>res(); s.onerror=()=>rej(new Error('script')); document.head.appendChild(s);
-  });
+  // Deux sources pour l'outil de connexion : si la première ne répond pas, on essaie l'autre
+  const SRC=['https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'];
+  const one=u=>new Promise((res,rej)=>{ const s=document.createElement('script'); s.src=u; const t=setTimeout(()=>rej(new Error('timeout')),8000);
+    s.onload=()=>{ clearTimeout(t); window.Peer?res():rej(new Error('vide')); }; s.onerror=()=>{ clearTimeout(t); rej(new Error('script')); }; document.head.appendChild(s); });
+  if(window.Peer) return Promise.resolve();
+  return one(SRC[0]).catch(()=>one(SRC[1]));
 }
-const OFFLINE_MSG='Impossible de se connecter. Le mode deux téléphones marche seulement quand le jeu est en ligne (GitHub Pages par exemple), avec Internet sur les deux téléphones.';
+const OFFLINE_MSG=/github\.io$/.test(location.hostname)?'Impossible de charger l’outil de connexion. Vérifie qu’Internet marche sur le téléphone, puis réessaie.':'Impossible de se connecter. Le mode deux téléphones marche seulement sur le site du jeu (pataush.github.io), avec Internet sur les deux téléphones.';
 function canOnline(){ if(!window.RTCPeerConnection){ lobbyStatus(OFFLINE_MSG); return false; } return true; }
 function randCode(){ const L='ABCDEFGHJKLMNPQRSTUVWXYZ'; let s=''; for(let i=0;i<4;i++) s+=L[Math.random()*L.length|0]; return s; }
 function cleanupPeer(){ clearTimeout(connTimer); try{ conn && conn.close(); }catch(e){} try{ peer && peer.destroy(); }catch(e){} conn=null; peer=null; }
 function leaveOnline(){ cleanupPeer(); G.net=null; }
-function armTimeout(){ clearTimeout(connTimer); connTimer=setTimeout(()=>{ if(!conn||!conn.open){ cleanupPeer(); lobbyStatus(OFFLINE_MSG); } },12000); }
+const SERVER_MSG='Le serveur de connexion ne répond pas. Vérifie qu’Internet marche sur le téléphone, puis réessaie dans un moment.';
+const LINK_MSG='Les deux téléphones n’arrivent pas à se relier. Essayez de les mettre sur le même Wi-Fi (ou les deux en 4G/5G), puis recommencez.';
+let peerUp=false;
+function armTimeout(){ clearTimeout(connTimer); connTimer=setTimeout(()=>{ if(!conn||!conn.open){ cleanupPeer(); lobbyStatus(peerUp?LINK_MSG:SERVER_MSG); } },20000); }
+// Serveurs pour relier les téléphones même quand le réseau bloque la connexion directe (relais TURN)
+async function iceConfig(){
+  const ice=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.relay.metered.ca:80'}];
+  try{
+    const user=String(Math.floor(Date.now()/1000)+24*3600), enc=new TextEncoder();
+    const key=await crypto.subtle.importKey('raw',enc.encode('openrelayprojectsecret'),{name:'HMAC',hash:'SHA-1'},false,['sign']);
+    const sig=new Uint8Array(await crypto.subtle.sign('HMAC',key,enc.encode(user)));
+    ice.push({urls:['turn:staticauth.openrelay.metered.ca:80','turn:staticauth.openrelay.metered.ca:443','turn:staticauth.openrelay.metered.ca:443?transport=tcp'],
+      username:user,credential:btoa(String.fromCharCode(...sig))});
+  }catch(e){}
+  return {iceServers:ice};
+}
 async function host(){
   if(!canOnline()) return;
   cleanupPeer(); lobbyStatus('Préparation de la partie…');
   try{ await loadPeer(); }catch(e){ lobbyStatus(OFFLINE_MSG); return; }
   const code=randCode();
-  try{ peer=new Peer(PREFIX+code.toLowerCase(),{debug:0}); }catch(e){ lobbyStatus(OFFLINE_MSG); return; }
+  const config=await iceConfig(); peerUp=false;
+  try{ peer=new Peer(PREFIX+code.toLowerCase(),{debug:0,config}); }catch(e){ lobbyStatus(OFFLINE_MSG); return; }
   armTimeout();
-  peer.on('open',()=>{ clearTimeout(connTimer);
+  peer.on('open',()=>{ clearTimeout(connTimer); peerUp=true;
     const base=onSite ? location.origin+location.pathname : SITE;
     lobbyStatus(`L’autre joueur scanne ce QR code avec l’appareil photo de son téléphone :${qrSvg(base+'#join-'+code,210)}ou tape le code <b>${code}</b>On attend qu’il rejoigne…`); });
   peer.on('connection',c=>{
     if(conn){ c.close(); return; }
-    conn=c;
-    c.on('open',()=>startOnline('host'));
+    conn=c; lobbyStatus('L’autre joueur arrive, connexion…'); armTimeout();
+    c.on('open',()=>{ clearTimeout(connTimer); startOnline('host'); });
+    c.on('error',()=>{});
     c.on('data',onData);
     c.on('close',()=>{ if(G.net) goHome('L’autre joueur s’est déconnecté.'); });
   });
-  peer.on('error',e=>{ if(e.type==='unavailable-id') host(); else { cleanupPeer(); lobbyStatus(OFFLINE_MSG); } });
+  peer.on('error',e=>{ if(e.type==='unavailable-id') host(); else { cleanupPeer(); lobbyStatus(peerUp?LINK_MSG:SERVER_MSG); } });
 }
 async function join(){
   const code=$('#code').value.trim().toUpperCase();
@@ -2517,15 +2535,16 @@ async function join(){
   if(!canOnline()) return;
   cleanupPeer(); lobbyStatus('Connexion…');
   try{ await loadPeer(); }catch(e){ lobbyStatus(OFFLINE_MSG); return; }
-  try{ peer=new Peer({debug:0}); }catch(e){ lobbyStatus(OFFLINE_MSG); return; }
+  const config=await iceConfig(); peerUp=false;
+  try{ peer=new Peer({debug:0,config}); }catch(e){ lobbyStatus(OFFLINE_MSG); return; }
   armTimeout();
-  peer.on('open',()=>{
+  peer.on('open',()=>{ peerUp=true; lobbyStatus('Connexion à l’autre téléphone…');
     conn=peer.connect(PREFIX+code.toLowerCase(),{reliable:true,serialization:'json'});
     conn.on('open',()=>startOnline('guest'));
     conn.on('data',onData);
     conn.on('close',()=>{ if(G.net) goHome('L’autre joueur s’est déconnecté.'); });
   });
-  peer.on('error',e=>{ cleanupPeer(); lobbyStatus(e.type==='peer-unavailable'?'Aucune partie avec ce code. Vérifie les lettres.':OFFLINE_MSG); });
+  peer.on('error',e=>{ cleanupPeer(); lobbyStatus(e.type==='peer-unavailable'?'Aucune partie avec ce code. Vérifie les lettres, ou recrée la partie sur l’autre téléphone.':peerUp?LINK_MSG:SERVER_MSG); });
 }
 $('#bHost').addEventListener('click',host);
 $('#bJoin').addEventListener('click',join);
