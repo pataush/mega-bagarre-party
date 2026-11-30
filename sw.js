@@ -1,5 +1,5 @@
 // Garde le jeu en mémoire pour qu'il marche même sans Internet (sauf le mode deux téléphones).
-const CACHE = 'mega-bagarre-v22';
+const CACHE = 'mega-bagarre-v23';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'persos/boss.webp','persos/kaden.webp'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
