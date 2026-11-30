@@ -2094,7 +2094,10 @@ function draw(){
   const mir=mirrored(), h=mir?ch/2:ch;
   const F=G.P.filter(Boolean);
   let tx=400, tw=800;
-  if(F.length===2 && G.phase==='fight'){ const narrow=cw/h<.8; tx=(F[0].x+F[1].x)/2; tw=Math.max(narrow?300:430,Math.min(800,Math.abs(F[0].x-F[1].x)+(narrow?210:330))); }
+  if(F.length===2 && G.phase==='fight'){ const narrow=cw/h<.8, one=!mir; tx=(F[0].x+F[1].x)/2;
+    // Un seul écran par téléphone (deux téléphones, contre l'ordi) : on zoome davantage sur les persos
+    const minW=narrow?(one?200:300):(one?340:430), pad=narrow?(one?160:210):(one?250:330);
+    tw=Math.max(minW,Math.min(800,Math.abs(F[0].x-F[1].x)+pad)); }
   cam.x+=(tx-cam.x)*.08; cam.w+=(tw-cam.w)*.06;
   const jx=(Math.random()-.5)*shake, jy=(Math.random()-.5)*shake;
   if(mir){
