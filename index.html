@@ -198,7 +198,7 @@ h2{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(26px,6vw,
 #arena{position:relative;min-height:0;overflow:hidden}
 #cv{display:block;width:100%;height:100%;position:relative}
 #cv3{position:absolute;inset:0;width:100%;height:100%;display:none}
-.g3d .card:not(.c3d){display:none}
+.g3d .card:not(.c3d),.g3d .stg:not(.c3d){display:none}
 #hudOn{display:none;position:absolute;top:8px;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));
   grid-template-columns:1fr 1fr;gap:18px;pointer-events:none}
 .single #hudOn{display:grid}
@@ -543,12 +543,14 @@ const CHAR_FX = {boss:'cloth',diego:'fire',lina:'volt',jade:'petal',volt:'volt',
 for(const c in CHARS) if(CHARS[c].fx) CHAR_FX[c]=CHARS[c].fx;
 const ORDER = ['boss','kaden','naya','diego','lina','jade','volt','ombre','brasier','roc','kenji','mei','moussa','aicha'];
 const SA_SFX = {naya:'whoosh',kaden:'whoosh',boss:'cloth',diego:'whoosh',lina:'whoosh',jade:'swirl',volt:'zap',ombre:'teleport',brasier:'fire',roc:'jump'};
-const STAGE_IDS = ['stade','toit','temple','plage'];
+const STAGE_IDS = ['stade','toit','temple','plage','terrasse'];
+const STAGES3D = ['plage','terrasse'];
 const STAGE_INFO = {
   stade:{name:'Stade',sw:'linear-gradient(170deg,#2e1a55 45%,#1f6e3b 46%)'},
   toit:{name:'Toit',sw:'linear-gradient(170deg,#141c30 45%,#ff3d8b 46%,#22283a 55%)'},
   temple:{name:'Temple',sw:'linear-gradient(170deg,#c86a9a 40%,#ffb3cf 60%,#8a7a78 61%)'},
   plage:{name:'Plage',sw:'linear-gradient(170deg,#ff6f61 40%,#3a3f8a 55%,#e8b27a 56%)'},
+  terrasse:{name:'Terrasse',sw:'linear-gradient(175deg,#ff8a1e 35%,#ffb347 50%,#c8601a 51%,#7a4a30 80%)'},
   hasard:{name:'Hasard',sw:'repeating-linear-gradient(45deg,#2c2a62 0 8px,#3a3780 8px 16px)'}
 };
 
@@ -764,7 +766,8 @@ function startMatch(){
   const real=[...G.picks]; G.myst=[false,false];
   for(let i=0;i<2;i++) if(real[i]==='mystere'){ const opts=SECRETS.filter(x=>x!==real[1-i]); real[i]=opts[Math.random()*opts.length|0]; G.myst[i]=true; }
   G.P = [makeFighter(0,real[0]), makeFighter(1,real[1])];
-  G.stage = G.stagePick==='hasard' ? STAGE_IDS[Math.random()*4|0] : G.stagePick;
+  const pool=SET.gfx==='3d'?STAGES3D:STAGE_IDS;
+  G.stage = G.stagePick==='hasard' || (SET.gfx==='3d' && !STAGES3D.includes(G.stagePick)) ? pool[Math.random()*pool.length|0] : G.stagePick;
   G.phase='fight'; G.mode='intro'; G.modeT=0; G.sp=null; G.sa=null; G.winner=-1; G.paused=false;
   G.items=[]; G.throws=[]; G.itemT=6000+Math.random()*3000;
   cpu={next:now+1600,q:[],spDone:false,lastAtk:null};
@@ -850,7 +853,8 @@ function jumpHeight(f){ return f.state==='jump' ? Math.sin(Math.PI*Math.min(1,f.
 function propsOn(){ return !G.net && SET.gfx==='3d' && R3.state!=='failed' && G.P[0] && G.P[1] && M3[G.P[0].cid] && M3[G.P[1].cid]; }
 function setupProps(){
   if(!propsOn()){ G.props=[]; G.xmin=50; G.xmax=750; return; }
-  G.xmin=-330; G.xmax=1130;
+  G.xmin=-330; G.xmax=1130; G.wallCool=[0,0];
+  if(G.stage==='terrasse'){ G.props=[]; return; }
   G.props=[
     {id:'surf',k:'surf',x:-10,hw:16,ang:0,av:0,fall:0,cool:[0,0]},
     {id:'parasol',k:'parasol',x:905,hw:34,ang:0,av:0,fall:0,cool:[0,0]},
@@ -865,7 +869,7 @@ function propBump(f,dmg,txt){
   if(txt) fx('float',f.x,GROUND-175*f.scale,txt,'#ffe27a',20);
 }
 function updateProps(dt){
-  if(!G.props.length) return; const s=dt/1000;
+  if(!G.props.length && G.stage!=='terrasse') return; const s=dt/1000;
   for(const p of G.props){
     p.cool[0]=Math.max(0,p.cool[0]-dt); p.cool[1]=Math.max(0,p.cool[1]-dt);
     for(const f of G.P){
@@ -883,7 +887,7 @@ function updateProps(dt){
     p.av+=((target-p.ang)*(p.fall>0?30:22) - p.av*(p.fall>0?7:3.2))*s; p.ang+=p.av*s;
   }
   // rochers aux deux bouts de la plage
-  for(const f of G.P){ const w=f.x<=G.xmin+1?0:f.x>=G.xmax-1?1:-1; if(w<0) continue;
+  if(G.stage!=='terrasse') for(const f of G.P){ const w=f.x<=G.xmin+1?0:f.x>=G.xmax-1?1:-1; if(w<0) continue;
     G.wallCool[w]=Math.max(0,G.wallCool[w]-dt);
     if(Math.abs(f.kv)>180 && (f.state==='hurt'||f.state==='down') && G.wallCool[w]<=0){ G.wallCool[w]=900; propBump(f,3,'Aïe, les rochers !'); } }
 }
@@ -1507,6 +1511,24 @@ const BUILD = {
         ctx.strokeStyle='#2a1a3a'; ctx.lineWidth=2.2; ctx.lineCap='round';
         for(const s of gulls){ const f=Math.sin(now/150+s.p*2)*6, y=s.y+Math.sin(now/1000+s.p)*10;
           ctx.beginPath(); ctx.moveTo(s.x-12,y-f); ctx.quadraticCurveTo(s.x-5,y-6,s.x,y); ctx.quadraticCurveTo(s.x+5,y-6,s.x+12,y-f); ctx.stroke(); }
+      },
+      front(){} };
+  },
+  terrasse(){
+    const img=new Image(); img.src='decors/terrasse_fond.jpg';
+    const L=newLayer(STG.x0,240,STG.w,STG.y0+STG.h-240), g=L.g;
+    g.fillStyle=vgrad(g,240,420,['#b8794a','#8a5536','#4a2c1e']); g.fillRect(STG.x0,240,STG.w,STG.y0+STG.h-240);
+    g.strokeStyle='rgba(40,20,10,.35)'; g.lineWidth=1.2;
+    for(let y=262,dy=8;y<STG.y0+STG.h;y+=dy,dy*=1.35){ g.beginPath(); g.moveTo(STG.x0,y); g.lineTo(STG.x0+STG.w,y); g.stroke(); }
+    for(let x=STG.x0-800;x<STG.x0+STG.w+800;x+=60){ g.beginPath(); g.moveTo(400+(x-400)*.55,250); g.lineTo(400+(x-400)*2.2,STG.y0+STG.h); g.stroke(); }
+    g.fillStyle='rgba(255,200,140,.5)'; g.fillRect(STG.x0,248,STG.w,3);
+    return {top:'#f07a1c', tick(){},
+      back(){
+        const H=300, W=H*1914/822, cx=400+(cam.x-400)*.8, top=252-H*.89;
+        ctx.fillStyle='#f07a1c'; ctx.fillRect(STG.x0,STG.y0,STG.w,260-STG.y0);
+        if(img.complete && img.naturalWidth){ for(const k of [-1,0,1]){ ctx.save(); ctx.translate(cx+k*W,0); if(k) ctx.scale(-1,1); ctx.drawImage(img,-W/2,top,W,H); ctx.restore(); }
+          const sx=cx-W*.355, ph=now/700; ctx.fillStyle='rgba(255,235,170,.35)'; for(let i=0;i<7;i++) ctx.fillRect(sx-10+Math.sin(ph+i)*6,top+H*.6+i*12,20,1.5); }
+        drawLayer(L);
       },
       front(){} };
   }
@@ -2168,7 +2190,7 @@ function r3Scene(){
       'gl_FragColor=vec4(c,1.); }'}));
   S.add(sky);
   // Lumières : soleil couchant devant les persos (pour bien les voir) + contre-jour rosé
-  S.add(new THREE.HemisphereLight(0xffe2c8,0xc8a070,.5));
+  const hemi=new THREE.HemisphereLight(0xffe2c8,0xc8a070,.5); S.add(hemi);
   const sun=new THREE.DirectionalLight(0xffd9b0,1.35); sun.position.set(-6,9,8); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024);
   Object.assign(sun.shadow.camera,{left:-12,right:12,top:8,bottom:-3,near:1,far:45}); sun.shadow.bias=-.0005; S.add(sun); S.add(sun.target);
   const rim=new THREE.DirectionalLight(0xffa0b8,.65); rim.position.set(-4,3,-10); S.add(rim);
@@ -2285,8 +2307,38 @@ function r3Scene(){
   // Emplacement pour les objets du décor envoyés (fichiers GLB)
   const D=new THREE.Group(); S.add(D);
   const cam=new THREE.PerspectiveCamera(30,1,.1,1400);
-  Object.assign(R3,{R,scene:S,cam,sun,seaU,cv3,tick,decor:D,sandY});
+  // tout ce qui précède (sauf les lumières) forme l'arène « plage »
+  const beach=new THREE.Group(); for(const o of [...S.children]) if(!o.isLight && o!==sun.target) beach.add(o); S.add(beach);
+  Object.assign(R3,{R,scene:S,cam,sun,seaU,cv3,tick,decor:D,sandY,hemi,rim,beach,beachFog:S.fog,arena:'plage'});
   r3Decor();
+  r3Terrace();
+}
+// Arène « terrasse au coucher de soleil » : l'image en fond, plein écran (la piscine ondule), une terrasse en dalles et la pergola
+function r3Terrace(){
+  const T=new THREE.Group(); T.visible=false; R3.scene.add(T); R3.terrace=T;
+  const tex=new THREE.TextureLoader().load('decors/terrasse_fond.jpg'); tex.wrapS=THREE.MirroredRepeatWrapping; tex.wrapT=THREE.ClampToEdgeWrapping; tex.minFilter=THREE.LinearFilter;
+  const U={map:{value:tex},t:R3.seaU.t,asp:{value:2},cx:{value:0},flip:{value:0}};
+  const bg=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:U,depthTest:false,depthWrite:false,fog:false,
+    vertexShader:'varying vec2 sv; void main(){ sv=position.xy*.5+.5; gl_Position=vec4(position.xy,.9999,1.); }',
+    fragmentShader:'uniform sampler2D map; uniform float t,asp,cx,flip; varying vec2 sv; void main(){ vec2 s=sv; if(flip>.5) s=1.-s;'+
+      'const float K=.82, HV=.499, IA=2.3285; float hw=.5*K*asp/IA; float c=clamp(.5+cx*.011,hw,1.-hw);'+
+      'vec2 uv=vec2(c+(s.x-.5)*K*asp/IA, HV+(s.y-.5)*K);'+
+      'float pool=smoothstep(HV,HV-.03,uv.y)*step(.1,uv.y);'+
+      'uv.x+=pool*(sin(uv.y*700.+t*2.2)*.0016+sin(uv.y*230.-t*1.3)*.0012); uv.y+=pool*sin(uv.x*90.+t*1.7)*.0012;'+
+      'vec3 col=texture2D(map,uv).rgb;'+
+      'col+=pool*vec3(1.,.8,.5)*smoothstep(.6,1.,sin(uv.x*500.+uv.y*900.+t*3.)*sin(uv.y*350.-t*2.))*.08;'+
+      'gl_FragColor=vec4(col,1.); }'}));
+  bg.frustumCulled=false; bg.renderOrder=-10; T.add(bg); R3.bgU=U;
+  // dalles
+  const c=document.createElement('canvas'); c.width=c.height=512; const g=c.getContext('2d');
+  for(let i=0;i<4;i++) for(let j=0;j<4;j++){ const v=150+Math.random()*25|0; g.fillStyle=`rgb(${v},${v*.78|0},${v*.66|0})`; g.fillRect(i*128,j*128,128,128);
+    for(let k=0;k<500;k++){ g.fillStyle=`rgba(${Math.random()<.5?'255,230,200':'60,40,30'},.08)`; g.fillRect(i*128+Math.random()*128,j*128+Math.random()*128,2,2); } }
+  g.strokeStyle='rgba(50,30,20,.55)'; g.lineWidth=3; for(let k=0;k<=4;k++){ g.beginPath(); g.moveTo(k*128,0); g.lineTo(k*128,512); g.moveTo(0,k*128); g.lineTo(512,k*128); g.stroke(); }
+  const ft=new THREE.CanvasTexture(c); ft.wrapS=ft.wrapT=THREE.RepeatWrapping; ft.repeat.set(40,12); ft.encoding=THREE.sRGBEncoding; ft.anisotropy=8;
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(96,28),new THREE.MeshStandardMaterial({map:ft,color:0xd0b098,roughness:.62,metalness:0,envMapIntensity:.25}));
+  floor.rotation.x=-Math.PI/2; floor.position.z=-3.7+14; floor.receiveShadow=true; T.add(floor);
+  const edge=new THREE.Mesh(new THREE.BoxGeometry(96,.08,.35),new THREE.MeshStandardMaterial({color:0xe0c0a0,roughness:.5,envMapIntensity:.25})); edge.position.set(0,.0,-3.6); edge.receiveShadow=true; T.add(edge);
+  r3Load('decors/pergola.glb').then(gl=>{ const pg=r3Place(gl,3.3); pg.scale.x*=2.05; pg.scale.z*=1.25; pg.position.set(.8,0,-.3); T.add(pg); }).catch(()=>{});
 }
 // Objets de décor modélisés (Meshy) : fichier, position (mètres), hauteur voulue, rotation. Ajoutés au fur et à mesure.
 const DECOR3=[
@@ -2318,13 +2370,21 @@ function r3Place(g,h){ const o=g.scene.clone(true), box=new THREE.Box3().setFrom
   o.scale.setScalar(k); o.position.set(-c.x*k,-box.min.y*k,-c.z*k);
   o.traverse(m=>{ if(m.isMesh){ m.castShadow=true; m.receiveShadow=true; if(m.material&&m.material.isMeshStandardMaterial) m.material.envMapIntensity=.45; } });
   const grp=new THREE.Group(); grp.add(o); return grp; }
+function r3Arena(){
+  const a=G.stage==='terrasse'&&R3.terrace?'terrasse':'plage'; if(a===R3.arena) return; R3.arena=a;
+  const t=a==='terrasse'; R3.beach.visible=!t; R3.terrace.visible=t; R3.decor.visible=!t; R3.scene.fog=t?null:R3.beachFog;
+  R3.hemi.color.set(t?0xffb070:0xffe2c8); R3.hemi.groundColor.set(t?0x5a3020:0xc8a070); R3.hemi.intensity=t?.6:.5;
+  R3.sun.color.set(t?0xffa860:0xffd9b0); R3.sun.intensity=t?1.25:1.35;
+  R3.rim.color.set(t?0xff7a30:0xffa0b8); R3.rim.intensity=t?1.1:.65;
+  R3.R.toneMappingExposure=t?.98:1.05;
+}
 // Objets qu'on peut toucher : ils suivent G.props (position, inclinaison)
 const PROP3={surf:{url:'decors/surf.glb',h:2.1,ry:.4},parasol:{url:'decors/parasol.glb',h:2.5,ry:-.25},rocks:{url:'decors/rochers.glb',h:1.5}};
 function r3Props(){
   const S=R3.scene; R3.propObj=R3.propObj||{};
   if(!R3.walls){ R3.walls=[]; for(const sd of [-1,1]){ const w=new THREE.Group(); w.visible=false; S.add(w); R3.walls.push(w);
       r3Load(PROP3.rocks.url).then(g=>{ const a=r3Place(g,1.5); a.rotation.y=sd; a.scale.multiplyScalar(1.15); w.add(a); }).catch(()=>{}); } }
-  const on=G.props&&G.props.length&&G.phase==='fight';
+  const on=G.props&&G.props.length&&G.phase==='fight'&&G.stage!=='terrasse';
   R3.walls.forEach((w,i)=>{ w.visible=!!on; if(on) w.position.set(((i?G.xmax+40:G.xmin-40)-400)/61.6,0,0); });
   for(const id in R3.propObj) R3.propObj[id].visible=false;
   if(!on) return;
@@ -2394,7 +2454,7 @@ function r3Render(dt){
   if(R3.cv3.style.display!=='block') R3.cv3.style.display='block';
   if(R.getPixelRatio()!==pr) R.setPixelRatio(pr);
   const sz=R.getSize(new THREE.Vector2()); if(sz.x!==w||sz.y!==h) R.setSize(w,h,false);
-  R3.seaU.t.value=now/1000; if(R3.tick) for(const fn of R3.tick) fn(now/1000); r3Props();
+  R3.seaU.t.value=now/1000; if(R3.tick) for(const fn of R3.tick) fn(now/1000); r3Props(); r3Arena();
   for(const cid in R3.models){ const m=R3.models[cid]; if(m.ready) m.root.visible=false; }
   for(const P of R3.pose){ if(!P) continue;
     const cid=P.f.cid, m=R3.models[cid]; if(!m||!m.ready) continue;
@@ -2414,6 +2474,7 @@ function r3Render(dt){
     const Cx=(v.w/2-v.ox-400*v.s)/f, Cy=(v.oy+GROUND*v.s-v.h/2)/f;
     cam.fov=fov; cam.aspect=v.w/v.h; cam.position.set(Cx,Cy,D);
     cam.up.set(0,v.flip?-1:1,0); cam.lookAt(Cx,Cy,0); cam.updateProjectionMatrix();
+    if(R3.bgU){ R3.bgU.asp.value=v.w/v.h; R3.bgU.cx.value=Cx; R3.bgU.flip.value=v.flip?1:0; }
     const y0=v.flip? h-v.h : 0;
     R.setViewport(0,v.flip?h-v.h:(v.top||0),v.w,v.h); R.setScissor(0,v.flip?h-v.h:(v.top||0),v.w,v.h);
     R.render(S,cam);
@@ -2854,7 +2915,7 @@ for(const k of ['A','B']){
   p.el.innerHTML=`<div class="pk-head"><b class="pk-title"></b><span class="pk-status"></span><button class="pk-back" data-req="menu">Quitter</button></div>
     <div class="cards">${ORDER.map(c=>`<button class="card c-${c}${M3[c]?' c3d':''}" data-c="${c}"><canvas class="pc"></canvas><span class="cn">${CHARS[c].name}</span><span class="cs">${CHARS[c].special}</span></button>`).join('')}<button class="card c-mystere" data-c="mystere"><canvas class="pc"></canvas><span class="cn">Mystère</span><span class="cs">1 perso secret sur 10</span></button></div>
     <button class="big go" data-req="go" hidden>C’est parti !<small>Lancer le combat</small></button>
-    <div class="stages"><span class="stl">Décor</span>${['stade','toit','temple','plage','hasard'].map(s=>`<button class="stg" data-s="${s}"><canvas class="sc"></canvas><span>${STAGE_INFO[s].name}</span></button>`).join('')}</div>`;
+    <div class="stages"><span class="stl">Décor</span>${['stade','toit','temple','plage','terrasse','hasard'].map(s=>`<button class="stg${STAGES3D.includes(s)||s==='hasard'?' c3d':''}" data-s="${s}"><canvas class="sc"></canvas><span>${STAGE_INFO[s].name}</span></button>`).join('')}</div>`;
   p.title=p.el.querySelector('.pk-title'); p.status=p.el.querySelector('.pk-status');
   p.cards=[...p.el.querySelectorAll('.card')]; p.stg=[...p.el.querySelectorAll('.stg')];
   p.cards.forEach(b=>{ portraits.push({cv:b.querySelector('canvas'),cid:b.dataset.c}); b.addEventListener('click',()=>pickFor(p.idx,b.dataset.c)); });
