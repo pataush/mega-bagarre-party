@@ -2197,27 +2197,12 @@ function r3Scene(){
     const ph=Math.random()*6;
     tick.push(t=>{ const wnd=Math.sin(t*.8+ph)*.5+Math.sin(t*1.9+ph*2)*.25; top.rotation.z=wnd*.025; top.rotation.x=wnd*.02;
       for(const [m,r0,p] of fronds) m.rotation.z=r0+Math.sin(t*2.1+p)*.05+wnd*.05; }); };
-  palm(-12.5,-6,7.2,1.5); palm(-16,-9.5,8.6,-1.2); palm(-10.5,-15,6.2,.9); palm(13,-6.5,7.6,-1.4); palm(16.5,-10,6.6,1.1); palm(23,-15,8.2,-.7); palm(-25,-13,7.2,1.2); palm(30,-8,7,-1);
-  // Rochers
-  const rock=new THREE.MeshStandardMaterial({color:0x3e3834,roughness:1,flatShading:true});
-  [[-9,-9,1.1],[-8,-8.2,.6],[10.5,-10.5,.9],[19,-6.5,1.3],[-20,-24,1.6],[22,-25,1.2]].forEach(([x,z,r])=>{ const gg=new THREE.DodecahedronGeometry(r,1); const p=gg.attributes.position;
-    for(let i=0;i<p.count;i++){ const k=1+rnd(-.12,.12); p.setXYZ(i,p.getX(i)*k,p.getY(i)*k*.75,p.getZ(i)*k); } gg.computeVertexNormals();
-    const m=new THREE.Mesh(gg,rock); m.position.set(x,sandY(x,z)+r*.3,z); m.rotation.y=rnd(0,6); m.castShadow=true; m.receiveShadow=true; S.add(m); });
-  // Coin plage : parasol rayé, serviette, ballon
-  const stc=document.createElement('canvas'); stc.width=256; stc.height=16; const sg2=stc.getContext('2d');
-  for(let i=0;i<8;i++){ sg2.fillStyle=i%2?'#fff4e8':'#ff5f7a'; sg2.fillRect(i*32,0,32,16); }
-  const stx=new THREE.CanvasTexture(stc); stx.encoding=THREE.sRGBEncoding;
-  const um=new THREE.Group(), pole=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,2.7,8),new THREE.MeshStandardMaterial({color:0xeeeeee})); pole.position.y=1.35; um.add(pole);
-  const cone=new THREE.Mesh(new THREE.ConeGeometry(1.7,.65,16,1,true),new THREE.MeshStandardMaterial({map:stx,side:THREE.DoubleSide,roughness:.6})); cone.position.y=2.7; cone.castShadow=true; um.add(cone);
-  um.position.set(8,sandY(8,-12),-12); um.rotation.z=.12; S.add(um);
-  const twc=document.createElement('canvas'); twc.width=64; twc.height=128; const tw=twc.getContext('2d');
-  for(let i=0;i<8;i++){ tw.fillStyle=['#3fb6ff','#ffffff','#ffc23d','#ffffff'][i%4]; tw.fillRect(0,i*16,64,16); }
-  const towel=new THREE.Mesh(new THREE.PlaneGeometry(1.1,2.1),new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(twc),roughness:.9}));
-  towel.material.map.encoding=THREE.sRGBEncoding; towel.rotation.set(-Math.PI/2,0,.4); towel.position.set(9.4,sandY(9.4,-11.5)+.02,-11.5); towel.receiveShadow=true; S.add(towel);
+  palm(-31,-9,7.4,1.3); palm(31,-9,7,-1); palm(-19,-19,6.4,.9);
+  // Ballon de plage
   const bc=document.createElement('canvas'); bc.width=256; bc.height=128; const bg=bc.getContext('2d');
   ['#ff4d6d','#ffffff','#3fb6ff','#ffffff','#ffd23d','#ffffff'].forEach((c,i)=>{ bg.fillStyle=c; bg.fillRect(i*256/6,0,256/6+1,128); });
   const ball=new THREE.Mesh(new THREE.SphereGeometry(.28,20,14),new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(bc),roughness:.35}));
-  ball.material.map.encoding=THREE.sRGBEncoding; ball.position.set(6.6,sandY(6.6,-9)+.28,-9); ball.castShadow=true; S.add(ball);
+  ball.material.map.encoding=THREE.sRGBEncoding; ball.position.set(5.6,sandY(5.6,-8)+.28,-8); ball.castShadow=true; S.add(ball);
   // Bouées dans l'eau
   const buoyM=new THREE.MeshStandardMaterial({color:0xff7a2e,roughness:.5});
   const buoys=[]; for(let i=0;i<7;i++){ const b=new THREE.Mesh(new THREE.SphereGeometry(.35,12,10),buoyM); b.position.set(-30+i*10,SEA_Y,-48-Math.sin(i)*2); S.add(b); buoys.push(b); }
@@ -2238,16 +2223,38 @@ function r3Scene(){
   r3Decor();
 }
 // Objets de décor modélisés (Meshy) : fichier, position (mètres), hauteur voulue, rotation. Ajoutés au fur et à mesure.
-const DECOR3=[];
+const DECOR3=[
+  {url:'decors/paillote.glb', x:-11.5,z:-13,h:4.6,ry:.55},
+  {url:'decors/poste.glb',    x:12.5,z:-17,h:5.2,ry:-.55},
+  {url:'decors/palmiers.glb', x:-3.5,z:-21,h:9,ry:.3,sway:1},
+  {url:'decors/palmier.glb',  x:7,z:-20,h:8.2,ry:2.4,sway:1},
+  {url:'decors/palmier.glb',  x:-14.5,z:-8.5,h:7.6,ry:-.8,sway:1},
+  {url:'decors/palmier.glb',  x:16,z:-8,h:7.8,ry:1.2,sway:1},
+  {url:'decors/palmiers.glb', x:24,z:-15,h:8.5,ry:-1.3,sway:1},
+  {url:'decors/parasol.glb',  x:7.6,z:-9.5,h:2.5,ry:-.35},
+  {url:'decors/surf.glb',     x:-6.8,z:-8,h:2.2,ry:.5},
+  {url:'decors/surf.glb',     x:10.4,z:-12,h:2,ry:-.9},
+  {url:'decors/rochers.glb',  x:-8.8,z:-7.5,h:1.1,ry:.4},
+  {url:'decors/rochers.glb',  x:19.5,z:-6.5,h:1.6,ry:2},
+  {url:'decors/rochers.glb',  x:-21,z:-24.5,h:1.9,ry:-1,sink:.3},
+  {url:'decors/rochers.glb',  x:22,z:-25,h:1.5,ry:1,sink:.3},
+  {url:'decors/ponton.glb',   x:2.5,z:-24.4,h:2,ry:Math.PI/2,sink:0.35},
+  {url:'decors/ponton.glb',   x:2.5,z:-26.8,h:2,ry:Math.PI/2,sink:0.47},
+  {url:'decors/ponton.glb',   x:2.5,z:-29.3,h:2,ry:Math.PI/2,sink:0.59},
+  {url:'decors/ponton.glb',   x:2.5,z:-31.8,h:2,ry:Math.PI/2,sink:0.71},
+  {url:'decors/ponton.glb',   x:2.5,z:-34.2,h:2,ry:Math.PI/2,sink:0.83},
+];
+// On charge chaque fichier une seule fois (après les persos), puis on le recopie pour chaque emplacement
 function r3Decor(){
-  for(const d of DECOR3){ (async()=>{ try{
-    const buf=await (await fetch(d.url)).arrayBuffer(); const g=await new Promise((ok,ko)=>new THREE.GLTFLoader().parse(buf,'',ok,ko));
-    const o=g.scene, box=new THREE.Box3().setFromObject(o), sz=box.getSize(new THREE.Vector3()); const k=d.h/sz.y; o.scale.setScalar(k);
-    const c=box.getCenter(new THREE.Vector3()); o.position.set(d.x-c.x*k,R3.sandY(d.x,d.z)-box.min.y*k-(d.sink||0),d.z-c.z*k);
-    const grp=new THREE.Group(); grp.add(o); o.traverse(m=>{ if(m.isMesh){ m.castShadow=true; m.receiveShadow=true; } });
-    if(d.ry){ const p=new THREE.Vector3(d.x,0,d.z); grp.position.copy(p); o.position.sub(p); grp.rotation.y=d.ry; }
-    o.traverse(m=>{ if(m.isMesh&&m.material&&m.material.isMeshStandardMaterial) m.material.envMapIntensity=.45; }); R3.decor.add(grp);
-  }catch(e){} })(); }
+  const cache={};
+  const load=u=>cache[u]||(cache[u]=fetch(u).then(r=>{ if(!r.ok) throw 0; return r.arrayBuffer(); }).then(buf=>new Promise((ok,ko)=>new THREE.GLTFLoader().parse(buf,'',ok,ko))));
+  setTimeout(()=>{ for(const d of DECOR3){ load(d.url).then(g=>{
+    const o=g.scene.clone(true), box=new THREE.Box3().setFromObject(o), sz=box.getSize(new THREE.Vector3()), k=d.h/sz.y, c=box.getCenter(new THREE.Vector3());
+    o.scale.setScalar(k); o.position.set(-c.x*k,-box.min.y*k,-c.z*k);
+    o.traverse(m=>{ if(m.isMesh){ m.castShadow=true; m.receiveShadow=true; if(m.material&&m.material.isMeshStandardMaterial) m.material.envMapIntensity=.45; } });
+    const grp=new THREE.Group(); grp.add(o); grp.position.set(d.x,R3.sandY(d.x,d.z)-(d.sink||0),d.z); grp.rotation.y=d.ry||0; R3.decor.add(grp);
+    if(d.sway){ const ph=Math.random()*6; R3.tick.push(t=>{ grp.rotation.z=(Math.sin(t*.8+ph)*.5+Math.sin(t*1.9+ph*2)*.25)*.012; }); }
+  }).catch(()=>{}); } },1200);
 }
 // Pose du squelette pour la glissade du Boss (il n'a pas d'animation de glissade)
 function r3SlidePose(m,variant){
