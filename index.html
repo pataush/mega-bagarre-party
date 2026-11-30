@@ -163,6 +163,17 @@ h2{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(26px,6vw,
   box-shadow:inset 0 2px 0 rgba(255,255,255,.25),0 4px 0 rgba(0,0,0,.5);text-shadow:0 1px 0 rgba(0,0,0,.4);min-width:0;overflow:hidden}
 .btn small{font-family:var(--body);font-weight:600;font-size:10px;opacity:.6;text-shadow:none}
 .btn.on{transform:translateY(3px);box-shadow:inset 0 2px 0 rgba(255,255,255,.25),0 1px 0 rgba(0,0,0,.5);filter:brightness(1.35)}
+.ctrl{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:680px;width:100%;margin:0 auto}
+.stick{--d:clamp(88px,13.5vh,124px);width:var(--d);height:var(--d);flex:none;border-radius:50%;position:relative;touch-action:none;cursor:pointer;
+  background:radial-gradient(circle,rgba(255,255,255,.1) 0 36%,rgba(10,6,40,.42) 37% 100%);border:2px solid rgba(255,255,255,.32);box-shadow:inset 0 3px 10px rgba(0,0,0,.45)}
+.stick i{position:absolute;font:600 9px var(--body);color:rgba(255,255,255,.55);pointer-events:none;letter-spacing:.04em}
+.stick .tb{left:50%;bottom:3px;transform:translateX(-50%)}
+.knob{position:absolute;left:27%;top:27%;width:46%;height:46%;border-radius:50%;pointer-events:none;transition:transform .12s;
+  background:radial-gradient(circle at 35% 30%,#ffffff,#cfc6ff 45%,#6a58d8);box-shadow:0 4px 0 rgba(0,0,0,.45)}
+.stick.on .knob{transition:none}
+.pad{display:grid;grid-template-columns:auto auto;grid-template-areas:". j" "p k";gap:6px 10px;align-items:center}
+.pad .btn{--b:clamp(50px,8vh,64px);width:calc(var(--b)*1.25);height:var(--b);border-radius:999px;font-size:clamp(11px,1.8vh,14px)}
+.pad .a-punch{grid-area:p}.pad .a-kick{grid-area:k}.pad .a-jump{grid-area:j}
 .a-punch{background:#e0452c}.a-kick{background:#8a46d4}.a-dodge{background:#17a196}.a-slide{background:#e2861a}.a-jump{background:#2f7ce0}.a-taunt{background:#c93f8e}
 .combo{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 32px));
   padding:8px 12px;border-radius:14px;background:rgba(60,30,150,.95);border:2px solid var(--gold);
@@ -289,7 +300,10 @@ h2{font-size:clamp(30px,7vw,46px)!important;color:#fff!important;-webkit-text-st
 .mode small{font-size:11px;line-height:1.2}
 .m-phones{grid-column:1 / -1;justify-self:center;width:min(100%,300px)}
 .mode::after{border-radius:999px}
-</style></head><body>
+</style>
+</head>
+<body>
+
 
 <div class="bgfx" aria-hidden="true"><i></i><i></i><i></i></div>
 <div id="home" class="screen">
@@ -314,7 +328,8 @@ h2{font-size:clamp(30px,7vw,46px)!important;color:#fff!important;-webkit-text-st
 <div id="combos" class="screen">
   <div class="home-in">
     <h2>Combos</h2>
-    <p class="note">Les mêmes touches pour tout le monde, mais chaque perso fait sa propre figure. Tape les touches vite, l’une après l’autre.</p>
+    <p class="note"><b>Joystick à gauche</b> : pousse-le pour avancer ou reculer, tire-le d’un coup sec en arrière pour <b>esquiver</b>, pousse-le vers le bas pour <b>glisser</b>. <b>À droite</b> : Poing, Pied et Saut. <b>Deux tapes</b> sur l’écran pour <b>narguer</b>.</p>
+    <p class="note">Les mêmes commandes pour tout le monde, mais chaque perso fait sa propre figure. Enchaîne vite, l’une après l’autre.</p>
     <div class="clist" id="clist"></div>
     <button class="big" id="bCombBack">Retour au menu</button>
   </div>
@@ -389,6 +404,7 @@ const $ = s => document.querySelector(s);
 const GROUND = 262, OUT = '#140d1c';
 const ACTIONS = [['punch','Poing'],['kick','Pied'],['dodge','Esquive'],['slide','Glissade'],['jump','Saut'],['taunt','Narguer']];
 const KEYSETS = [['A','Z','E','R','T','Q'],['Y','U','I','O','P','H']];
+const MVKEYS = {KeyS:[0,-1],KeyD:[0,1],ArrowLeft:[1,-1],ArrowRight:[1,1]}, held={};
 const CODES = {KeyQ:[0,0],KeyW:[0,1],KeyE:[0,2],KeyR:[0,3],KeyT:[0,4],KeyA:[0,5],KeyY:[1,0],KeyU:[1,1],KeyI:[1,2],KeyO:[1,3],KeyP:[1,4],KeyH:[1,5]};
 const SEQ = ['punch','punch','kick','punch','punch','kick'];
 const MOVES = {
@@ -751,6 +767,12 @@ function updateFighter(f,o,dt){
     if(f.state==='combo'){ const C=CMB[f.cmb];
       while(f.state==='combo' && f.hitIdx<C.hits.length && f.t>=C.hits[f.hitIdx]*f.tm){ f.hitIdx++; resolveCombo(f,o,C); if(G.mode!=='fight') return; } }
     if(f.state!=='down' && f.state!=='win' && f.t>=f.dur){ if(f.state==='taunt') addEn(f,15); f.state='idle'; }
+  } else if(G.layout!=='solo' || f.idx===0){
+    // Joueur humain : il avance et recule avec le joystick
+    const m=MV[f.idx]||0;
+    if(Math.abs(m)>.04){ const fwd=Math.sign(m)===f.dir;
+      if(!(fwd && Math.abs(o.x-f.x)<82)){ const sp=f.speed*1.5*(fwd?1:.8)*Math.abs(m);
+        f.x += Math.sign(m)*sp*dt/1000; f.walking=true; f.wk += (fwd?1:-1)*dt*.011*(sp/65); } }
   } else if(Math.abs(o.x-f.x)>118){
     f.x += f.dir*f.speed*dt/1000; f.walking=true; f.wk += dt*.011*(f.speed/65);
   }
@@ -2031,7 +2053,8 @@ function buildPanel(slot,ks){
   slot.el.innerHTML=`
     <div class="info"><span class="name"></span><span class="pips"><i></i><i></i></span><div class="bars"><div class="bar hp"><i></i></div><div class="bar en"><i></i></div></div>
       <span class="hold" hidden>BALLON</span><span class="ready" hidden>SPÉCIAL</span><span class="hpnum">100</span></div>
-    <div class="buttons">${ACTIONS.map((a,i)=>`<button class="btn a-${a[0]}" data-a="${a[0]}">${a[1]}<small>${ks[i]}</small></button>`).join('')}</div>
+    <div class="ctrl"><div class="stick" role="img" aria-label="Joystick : pousse pour bouger, tire vite en arrière pour esquiver, vers le bas pour glisser"><div class="knob"></div><i class="tb">glisse</i></div>
+      <div class="pad">${[[0,'punch','Poing'],[1,'kick','Pied'],[4,'jump','Saut']].map(([i,a,l])=>`<button class="btn a-${a}" data-a="${a}">${l}<small>${ks[i]}</small></button>`).join('')}</div></div>
     <div class="combo" hidden><div class="combo-t">Esquive ! Tape vite :</div>
       <div class="chips">${SEQ.map(s=>`<span class="chip ${s==='kick'?'k':''}">${s==='punch'?'Poing':'Pied'}</span>`).join('')}</div>
       <div class="timer"><i></i></div></div>
@@ -2044,7 +2067,58 @@ function buildPanel(slot,ks){
     b.addEventListener('pointerdown',e=>{ e.preventDefault(); input(slot.idx,b.dataset.a); });
   });
   slot.el.addEventListener('click',e=>{ const b=e.target.closest('[data-req]'); if(b) requestAct(b.dataset.req); });
+  bindStick(slot);
+  slot.el.addEventListener('pointerdown',e=>{ if(e.target.closest('.btn,.stick,.msg,.combo,button')) return; dblTap(slot.idx,e); });
 }
+// ---------- Joystick (à gauche) et double tape pour narguer ----------
+const MV=[0,0]; let mvSent=0;
+function setMv(idx,v){
+  v=Math.max(-1,Math.min(1,Math.round(v*20)/20));
+  if(G.net==='guest'){ if(v!==mvSent){ mvSent=v; send({ty:'mv',v}); } return; }
+  MV[idx]=v;
+}
+function bindStick(slot){
+  const st=slot.el.querySelector('.stick'), kn=st.querySelector('.knob');
+  let pid=null, cx=0, cy=0, R=1, flip=1, neutralT=0, backArm=true, downArm=true;
+  const place=(x,y)=>{ kn.style.transform=`translate(${x*R*.62}px,${y*R*.62}px)`; };
+  const move=e=>{
+    let x=(e.clientX-cx)*flip/R, y=(e.clientY-cy)*flip/R; const l=Math.hypot(x,y); if(l>1){ x/=l; y/=l; }
+    place(x,y);
+    const f=G.P[slot.idx], ax=Math.abs(x);
+    // Vers le bas : glissade (une fois par poussée)
+    if(y>.6 && y>ax*1.1){ if(downArm){ downArm=false; input(slot.idx,'slide'); } setMv(slot.idx,0); return; }
+    if(y<.3) downArm=true;
+    const sx=x*flip; // sens à l'écran
+    if(ax<.3){ neutralT=performance.now(); backArm=true; setMv(slot.idx,0); return; }
+    // Coup sec vers l'arrière : esquive
+    if(f && Math.sign(sx)===-f.dir && ax>.72 && backArm){ backArm=false; if(performance.now()-neutralT<170) input(slot.idx,'dodge'); }
+    setMv(slot.idx,Math.sign(sx)*Math.min(1,(ax-.22)/.5));
+  };
+  const end=e=>{ if(e.pointerId!==pid) return; pid=null; st.classList.remove('on'); place(0,0); setMv(slot.idx,0); downArm=backArm=true; };
+  st.addEventListener('pointerdown',e=>{
+    e.preventDefault(); if(pid!==null) return; pid=e.pointerId; try{ st.setPointerCapture(pid); }catch(_){}
+    const r=st.getBoundingClientRect(); cx=r.left+r.width/2; cy=r.top+r.height/2; R=r.width/2;
+    const t=getComputedStyle(slot.el).transform; flip=(t&&t!=='none'&&new DOMMatrix(t).a<0)?-1:1;
+    st.classList.add('on'); neutralT=performance.now(); move(e);
+  });
+  st.addEventListener('pointermove',e=>{ if(e.pointerId===pid) move(e); });
+  st.addEventListener('pointerup',end); st.addEventListener('pointercancel',end); st.addEventListener('lostpointercapture',end);
+}
+const taps={};
+function dblTap(idx,e){
+  if(G.phase!=='fight') return;
+  const t=performance.now(), p=taps[idx];
+  if(p && t-p.t<330 && Math.hypot(e.clientX-p.x,e.clientY-p.y)<70){ delete taps[idx]; input(idx,'taunt'); }
+  else taps[idx]={t,x:e.clientX,y:e.clientY};
+}
+$('#arena').addEventListener('pointerdown',e=>{
+  if(e.target.closest('button')) return;
+  let idx=0;
+  if(G.net) idx=G.me;
+  else if(G.layout==='face'){ const r=$('#arena').getBoundingClientRect(); idx=e.clientY<r.top+r.height/2?1:0; }
+  else if(G.layout==='side'){ idx=e.clientX<innerWidth/2?0:1; }
+  dblTap(idx,e);
+});
 buildPanel(slots.A,KEYSETS[0]); buildPanel(slots.B,KEYSETS[1]);
 
 const portraits=[];
@@ -2285,10 +2359,15 @@ $('#bOnline').addEventListener('click',()=>{ G.screen='lobby'; lobbyStatus(''); 
 $('#bBack').addEventListener('click',()=>goHome(''));
 addEventListener('keydown',e=>{
   if(G.screen==='game' && G.phase==='fight' && (e.key==='Escape'||e.code==='Space') && !e.repeat){ e.preventDefault(); requestAct(G.paused?'resume':'pause'); return; }
+  if(MVKEYS[e.code] && G.screen==='game'){ e.preventDefault(); if(!e.repeat){ held[e.code]=1; keyMv(); } return; }
   if(G.screen!=='game' || G.phase!=='fight' || e.repeat) return;
   const m=CODES[e.code]; if(!m) return;
   e.preventDefault(); input(G.net?G.me:m[0], ACTIONS[m[1]][0]);
 });
+addEventListener('keyup',e=>{ if(MVKEYS[e.code]){ delete held[e.code]; keyMv(); } });
+addEventListener('blur',()=>{ for(const k in held) delete held[k]; keyMv(); });
+function keyMv(){ const v=[0,0]; for(const k in held){ const d=MVKEYS[k]; v[d[0]]+=d[1]; }
+  if(G.net) setMv(G.me,Math.max(-1,Math.min(1,v[0]+v[1]))); else { setMv(0,v[0]); setMv(1,v[1]); } }
 document.addEventListener('contextmenu',e=>{ if(G.screen==='game') e.preventDefault(); });
 
 // ---------- QR code (version 4, niveau M, jusqu'à 62 caractères) ----------
@@ -2431,6 +2510,7 @@ function onData(m){
   if(!m || typeof m!=='object') return;
   if(G.net==='host'){
     if(m.ty==='in' && ACTIONS.some(a=>a[0]===m.a)) press(1,m.a);
+    else if(m.ty==='mv') MV[1]=Math.max(-1,Math.min(1,+m.v||0));
     else if(m.ty==='pick') pickChar(1,m.c);
     else if(m.ty==='req' && (m.a==='rematch'||m.a==='chars')) doReq(m.a);
     else if(m.ty==='req' && m.a==='go') goFight();
@@ -2554,4 +2634,6 @@ resize();
 requestAnimationFrame(frame);
 })();
 </script>
-</body></html>
+
+</body>
+</html>
