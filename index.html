@@ -1564,18 +1564,18 @@ const BAKE={plage:new Image(),terr:new Image(),obj:new Image()};
 BAKE.plage.src='decors/plage2d.webp'; BAKE.terr.src='decors/terrasse2d.webp'; BAKE.obj.src='decors/objets2d.webp';
 const BAKE_META={"terrTop":969,"F":{"surf":[0,0,113,262,56,258],"parasol":[115,0,303,322,149,306],"rocksL":[420,0,351,252,196,215],"rocksR":[773,0,360,265,210,215],"lanterne":[1135,0,68,110,33,112],"table":[1205,0,272,92,136,82],"fauteuil":[1479,0,168,136,86,125],"canapeL":[1649,0,212,161,118,127],"canapeR":[1863,0,212,161,94,127]}};
 const bakeOk=k=>BAKE[k].complete && BAKE[k].naturalWidth>0;
-const PLAGE_FOND=new Image(); PLAGE_FOND.src='decors/plage_fond.jpg';
+const PLAGE_FOND=new Image(); PLAGE_FOND.src='decors/plage_fond.jpg?v2';
 { const old=BUILD.plage; BUILD.plage=()=>{ const o=old(); return {top:o.top, tick:o.tick,
     back(){
       // la photo de plage en fond (elle glisse un peu moins vite que la caméra), copies en miroir sur les côtés
       if(PLAGE_FOND.complete && PLAGE_FOND.naturalWidth){
-        const H=520, W=H*PLAGE_FOND.naturalWidth/PLAGE_FOND.naturalHeight, cx=400+(cam.x-400)*.85, top=125-H*.504;
+        const H=520, W=H*PLAGE_FOND.naturalWidth/PLAGE_FOND.naturalHeight, cx=400+(cam.x-400)*.85, top=125-H*.4825;
         ctx.fillStyle=vgrad(ctx,STG.y0,top+4,['#3f63c8','#5a86e0']); ctx.fillRect(STG.x0,STG.y0,STG.w,top+4-STG.y0);
         ctx.fillStyle='#d9a56e'; ctx.fillRect(STG.x0,top+H-4,STG.w,STG.y0+STG.h-top-H+4);
         for(const k of [-1,0,1]){ ctx.save(); ctx.translate(cx+k*W,0); if(k) ctx.scale(-1,1); ctx.drawImage(PLAGE_FOND,-W/2,top,W,H); ctx.restore(); }
         // reflets du soleil qui scintillent sur la mer
-        const sx=cx-W/2+W*.607, ph=now/500; ctx.save(); ctx.globalCompositeOperation='lighter'; ctx.fillStyle='rgba(255,220,150,.35)';
-        for(let i=0;i<9;i++) ctx.fillRect(sx-9+Math.sin(ph+i*1.7)*7,top+H*.52+i*H*.022,18-i,1.6); ctx.restore();
+        const sx=cx-W/2+W*.503, ph=now/500; ctx.save(); ctx.globalCompositeOperation='lighter'; ctx.fillStyle='rgba(255,220,150,.35)';
+        for(let i=0;i<9;i++) ctx.fillRect(sx-9+Math.sin(ph+i*1.7)*7,top+H*.5+i*H*.017,18-i,1.6); ctx.restore();
       } else if(bakeOk('plage')) ctx.drawImage(BAKE.plage,STG.x0,-420,1600,760); else { o.back(); return; }
       const ph=now/600;
       ctx.strokeStyle='rgba(60,40,70,.8)'; ctx.lineWidth=1.4;
