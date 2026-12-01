@@ -869,7 +869,9 @@ function separate(){
 function jumpHeight(f){ return f.state==='jump' ? Math.sin(Math.PI*Math.min(1,f.t/f.dur))*120*f.scale : 0; }
 // ---------- Objets de la plage 3D (on peut les toucher, et y être projeté) ----------
 // Seulement en 3D hors ligne : l'arène s'élargit, on peut se balader jusqu'aux rochers des deux bouts
-function propsOn(){ return !G.net && SET.gfx==='3d' && R3.state!=='failed' && G.P[0] && G.P[1] && M3[G.P[0].cid] && M3[G.P[1].cid]; }
+function propsOn(){ if(G.net || !G.P[0] || !G.P[1]) return false;
+  if(SET.gfx==='3d' && R3.state!=='failed' && M3[G.P[0].cid] && M3[G.P[1].cid]) return true;
+  return G.stage==='plage' || G.stage==='terrasse'; }
 function setupProps(){
   if(!propsOn()){ G.props=[]; G.xmin=50; G.xmax=750; return; }
   G.xmin=-330; G.xmax=1130; G.wallCool=[0,0];
@@ -1550,11 +1552,50 @@ const BUILD = {
         ctx.fillStyle='#f07a1c'; ctx.fillRect(STG.x0,STG.y0,STG.w,260-STG.y0);
         if(img.complete && img.naturalWidth){ for(const k of [-1,0,1]){ ctx.save(); ctx.translate(cx+k*W,0); if(k) ctx.scale(-1,1); ctx.drawImage(img,-W/2,top,W,H); ctx.restore(); }
           const sx=cx-W*.355, ph=now/700; ctx.fillStyle='rgba(255,235,170,.35)'; for(let i=0;i<7;i++) ctx.fillRect(sx-10+Math.sin(ph+i)*6,top+H*.6+i*12,20,1.5); }
-        drawLayer(L);
+        // terrasse, pergola et meubles « photographiés » depuis la 3D (sinon l'ancien sol dessiné)
+        if(BAKE.terr.complete && BAKE.terr.naturalWidth) ctx.drawImage(BAKE.terr,STG.x0,-420+BAKE_META.terrTop/2,1600,(1520-BAKE_META.terrTop)/2); else drawLayer(L);
       },
       front(){} };
   }
 };
+
+// ---------- Décors et objets 3D transformés en images 2D (2 px d'image par px du jeu) ----------
+const BAKE={plage:new Image(),terr:new Image(),obj:new Image()};
+BAKE.plage.src='decors/plage2d.webp'; BAKE.terr.src='decors/terrasse2d.webp'; BAKE.obj.src='decors/objets2d.webp';
+const BAKE_META={"terrTop":969,"F":{"surf":[0,0,113,262,56,258],"parasol":[115,0,303,322,149,306],"rocksL":[420,0,351,252,196,215],"rocksR":[773,0,360,265,210,215],"lanterne":[1135,0,68,110,33,112],"table":[1205,0,272,92,136,82],"fauteuil":[1479,0,168,136,86,125],"canapeL":[1649,0,212,161,118,127],"canapeR":[1863,0,212,161,94,127]}};
+const bakeOk=k=>BAKE[k].complete && BAKE[k].naturalWidth>0;
+{ const old=BUILD.plage; BUILD.plage=()=>{ const o=old(); return {top:o.top, tick:o.tick,
+    back(){ if(!bakeOk('plage')){ o.back(); return; }
+      ctx.drawImage(BAKE.plage,STG.x0,-420,1600,760);
+      // reflets qui bougent sur la mer + mouettes
+      const ph=now/600; ctx.fillStyle='rgba(255,250,220,.45)';
+      for(let i=0;i<14;i++){ const x=-380+i*118+Math.sin(ph+i*2.3)*30, y=124+(i%4)*3; ctx.fillRect(x,y,14+8*Math.sin(ph*1.3+i),1.2); }
+      ctx.strokeStyle='rgba(60,40,70,.8)'; ctx.lineWidth=1.4;
+      for(let i=0;i<4;i++){ const t=now/1000*(.05+.02*i)+i*1.7, x=-200+((t*300+i*400)%1700), y=-10+i*14+Math.sin(t*3)*6, w=Math.sin(now/120+i)*3;
+        ctx.beginPath(); ctx.moveTo(x-7,y-w); ctx.quadraticCurveTo(x-3,y-4,x,y); ctx.quadraticCurveTo(x+3,y-4,x+7,y-w); ctx.stroke(); } },
+    front(){ if(!bakeOk('plage')) o.front&&o.front(); } }; }; }
+// Objets qu'on touche, en 2D (mêmes règles que la 3D)
+function drawBakeSprite(k,x,ang){ const F=BAKE_META.F[k]; if(!F||!bakeOk('obj')) return;
+  ctx.save(); ctx.translate(x,GROUND); if(ang) ctx.rotate(ang); ctx.drawImage(BAKE.obj,F[0],F[1],F[2],F[3],-F[4]/2,-F[5]/2,F[2]/2,F[3]/2); ctx.restore(); }
+function drawProps2D(){
+  if(!G.props || (!G.props.length && G.stage!=='terrasse') || G.phase!=='fight') return;
+  const t=G.stage==='terrasse';
+  ctx.fillStyle='rgba(0,0,0,.18)';
+  const shadow=(x,w)=>{ ctx.beginPath(); ctx.ellipse(x,GROUND+1,w,4,0,0,Math.PI*2); ctx.fill(); };
+  if(G.props.length||t){ shadow(G.xmin-40,60); shadow(G.xmax+40,60);
+    if(t){ drawBakeSprite('canapeL',G.xmin-75,0); drawBakeSprite('canapeR',G.xmax+75,0); }
+    else { drawBakeSprite('rocksL',G.xmin-40,0); drawBakeSprite('rocksR',G.xmax+40,0); } }
+  for(const p of G.props){
+    if(p.k==='ball'){ const r=18; ctx.fillStyle='rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(p.x,GROUND+1,r*.9,4,0,0,Math.PI*2); ctx.fill();
+      ctx.save(); ctx.translate(p.x,GROUND-r); ctx.rotate(p.rot); ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.clip();
+      ['#ff4d6d','#ffffff','#3fb6ff','#ffffff','#ffd23d','#ffffff'].forEach((c,i)=>{ ctx.fillStyle=c; ctx.beginPath(); ctx.moveTo(0,0); ctx.arc(0,0,r,i*Math.PI/3,(i+1)*Math.PI/3); ctx.fill(); });
+      ctx.restore(); ctx.strokeStyle='rgba(0,0,0,.25)'; ctx.lineWidth=1; ctx.beginPath(); ctx.arc(p.x,GROUND-r,r,0,Math.PI*2); ctx.stroke(); continue; }
+    shadow(p.x,p.hw+6); drawBakeSprite(p.k,p.x,p.ang);
+    if(p.k==='lanterne' && Math.abs(p.ang)<.9){ const k=1+.12*Math.sin(now/77+p.x)+.08*Math.sin(now/137+p.x*2);
+      ctx.save(); ctx.globalCompositeOperation='lighter'; const gy=GROUND-20, g=ctx.createRadialGradient(p.x,gy,0,p.x,gy,24*k);
+      g.addColorStop(0,'rgba(255,230,170,.9)'); g.addColorStop(.3,'rgba(255,170,70,.45)'); g.addColorStop(1,'rgba(255,120,30,0)'); ctx.fillStyle=g; ctx.fillRect(p.x-30,gy-30,60,60); ctx.restore(); }
+  }
+}
 
 // ---------- Dessin des combattants ----------
 const cv=$('#cv'); let ctx=cv.getContext('2d');
@@ -2732,6 +2773,7 @@ function scene(S,base,w,h,jx,jy){
     if(G.mode==='sanim' && G.sa) order=[G.P[G.sa.d],G.P[G.sa.a]];
     else order = F[1].state!=='idle' ? [F[0],F[1]] : [F[1],F[0]];
   }
+  if(!R3.use) drawProps2D();
   if(!R3.use) for(const f of F) drawAura(f,now);
   order.forEach(drawFighter);
   if(R3.use) for(const f of F) drawAura(f,now);
