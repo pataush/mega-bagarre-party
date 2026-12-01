@@ -854,7 +854,8 @@ function propsOn(){ return !G.net && SET.gfx==='3d' && R3.state!=='failed' && G.
 function setupProps(){
   if(!propsOn()){ G.props=[]; G.xmin=50; G.xmax=750; return; }
   G.xmin=-330; G.xmax=1130; G.wallCool=[0,0];
-  if(G.stage==='terrasse'){ G.props=[]; return; }
+  const mk=(id,k,x,hw)=>({id,k,x,hw,ang:0,av:0,fall:0,cool:[0,0]});
+  if(G.stage==='terrasse'){ G.props=[mk('lant1','lanterne',30,14),mk('table','table',-150,44),mk('lant2','lanterne',-260,14),mk('lant3','lanterne',800,14),mk('fauteuil','fauteuil',960,32)]; return; }
   G.props=[
     {id:'surf',k:'surf',x:-10,hw:16,ang:0,av:0,fall:0,cool:[0,0]},
     {id:'parasol',k:'parasol',x:905,hw:34,ang:0,av:0,fall:0,cool:[0,0]},
@@ -877,20 +878,22 @@ function updateProps(dt){
       const flying=Math.abs(f.kv)>150 && (f.state==='hurt'||f.state==='down');
       if(p.k==='ball'){ if(p.cool[f.idx]>0) continue; p.cool[f.idx]=350;
         p.vx=(flying?f.kv*1.3:(Math.sign(-dx)||f.dir)*(300+Math.random()*120)); fx('sfx','whoosh'); continue; }
-      if(flying && p.cool[f.idx]<=0){ p.cool[f.idx]=900; p.fall=4500; p.fdir=Math.sign(f.kv); p.av+=p.fdir*4; propBump(f,3,p.k==='surf'?'Aïe, la planche !':'Aïe, le parasol !'); }
+      if(flying && p.cool[f.idx]<=0){ p.cool[f.idx]=900; p.fall=4500; p.fdir=Math.sign(f.kv); p.av+=p.fdir*4; propBump(f,3,'Aïe, '+(PROPNAME[p.k]||'l’objet')+' !'); }
       else if(f.walking && p.cool[f.idx]<=0 && !p.fall){ p.cool[f.idx]=700; p.av+=(Math.sign(-dx)||1)*-1.6; fx('sfx','whoosh'); }
     }
     if(p.k==='ball'){ p.x+=p.vx*s; p.rot+=p.vx*s/12; p.vx*=Math.pow(.35,s);
       if(p.x<G.xmin-10){ p.x=G.xmin-10; p.vx=Math.abs(p.vx)*.6; } if(p.x>G.xmax+10){ p.x=G.xmax+10; p.vx=-Math.abs(p.vx)*.6; } continue; }
     // ressort : l'objet oscille, ou tombe (fall) puis se relève
-    const target=p.fall>0? p.fdir*(p.k==='surf'?1.45:.55) : 0; if(p.fall>0) p.fall-=dt;
+    const target=p.fall>0? p.fdir*(FALLANG[p.k]||.55) : 0; if(p.fall>0) p.fall-=dt;
     p.av+=((target-p.ang)*(p.fall>0?30:22) - p.av*(p.fall>0?7:3.2))*s; p.ang+=p.av*s;
   }
-  // rochers aux deux bouts de la plage
-  if(G.stage!=='terrasse') for(const f of G.P){ const w=f.x<=G.xmin+1?0:f.x>=G.xmax-1?1:-1; if(w<0) continue;
+  // rochers (plage) ou canapés (terrasse) aux deux bouts
+  for(const f of G.P){ const w=f.x<=G.xmin+1?0:f.x>=G.xmax-1?1:-1; if(w<0) continue;
     G.wallCool[w]=Math.max(0,G.wallCool[w]-dt);
-    if(Math.abs(f.kv)>180 && (f.state==='hurt'||f.state==='down') && G.wallCool[w]<=0){ G.wallCool[w]=900; propBump(f,3,'Aïe, les rochers !'); } }
+    if(Math.abs(f.kv)>180 && (f.state==='hurt'||f.state==='down') && G.wallCool[w]<=0){ G.wallCool[w]=900; propBump(f,3,G.stage==='terrasse'?'Aïe, le canapé !':'Aïe, les rochers !'); } }
 }
+const PROPNAME={surf:'la planche',parasol:'le parasol',lanterne:'la lanterne',fauteuil:'le fauteuil',table:'la table'};
+const FALLANG={surf:1.45,parasol:.55,lanterne:1.5,fauteuil:.6,table:.2};
 function updateItems(dt){
   G.itemT-=dt;
   if(G.itemT<=0 && G.items.length===0 && SET.items){
@@ -2338,7 +2341,9 @@ function r3Terrace(){
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(96,28),new THREE.MeshStandardMaterial({map:ft,color:0xd0b098,roughness:.62,metalness:0,envMapIntensity:.25}));
   floor.rotation.x=-Math.PI/2; floor.position.z=-3.7+14; floor.receiveShadow=true; T.add(floor);
   const edge=new THREE.Mesh(new THREE.BoxGeometry(96,.08,.35),new THREE.MeshStandardMaterial({color:0xe0c0a0,roughness:.5,envMapIntensity:.25})); edge.position.set(0,.0,-3.6); edge.receiveShadow=true; T.add(edge);
-  r3Load('decors/pergola.glb').then(gl=>{ const pg=r3Place(gl,3.3); pg.scale.x*=2.05; pg.scale.z*=1.25; pg.position.set(.8,0,-.3); T.add(pg); }).catch(()=>{});
+  const put=(k,x,z,ry,h,y)=>r3Load(PROP3[k].url).then(gl=>{ const o=r3Place(gl,h||PROP3[k].h); o.position.set(x,y||0,z); o.rotation.y=ry||0; T.add(o); if(PROP3[k].glow) r3Glow(o,(h||PROP3[k].h)*PROP3[k].glow,.9); }).catch(()=>{});
+  setTimeout(()=>{ put('canape',3.4,-2.7,0); put('table',3.3,-1.6,0,.38); put('lanterne',2.8,-1.6,0,.4,.38); put('fauteuil',-3.2,-2.5,.5); put('lanterne',-7.5,-3.2,0,1.1); put('lanterne',8.2,-3.2,0,1.1); put('lanterne',5.4,-2.9,0,.8); },1300);
+  r3Load('decors/pergola.glb').then(gl=>{ const pg=r3Place(gl,3.3); pg.scale.x*=2.05; pg.scale.z*=.76; pg.position.set(.8,0,-2.1); T.add(pg); }).catch(()=>{});
 }
 // Objets de décor modélisés (Meshy) : fichier, position (mètres), hauteur voulue, rotation. Ajoutés au fur et à mesure.
 const DECOR3=[
@@ -2379,13 +2384,22 @@ function r3Arena(){
   R3.R.toneMappingExposure=t?.98:1.05;
 }
 // Objets qu'on peut toucher : ils suivent G.props (position, inclinaison)
-const PROP3={surf:{url:'decors/surf.glb',h:2.1,ry:.4},parasol:{url:'decors/parasol.glb',h:2.5,ry:-.25},rocks:{url:'decors/rochers.glb',h:1.5}};
+const PROP3={surf:{url:'decors/surf.glb',h:2.1,ry:.4},parasol:{url:'decors/parasol.glb',h:2.5,ry:-.25},rocks:{url:'decors/rochers.glb',h:1.5},
+  lanterne:{url:'decors/lanterne.glb',h:.85,ry:.3,glow:.36},table:{url:'decors/table.glb',h:.42,ry:0},fauteuil:{url:'decors/fauteuil.glb',h:.9,ry:-.45},canape:{url:'decors/canape.glb',h:.85}};
+// halo de bougie (lumière additive qui vacille)
+let GLOWTEX=null;
+function r3Glow(o,y,sz){ if(!GLOWTEX){ const c=document.createElement('canvas'); c.width=c.height=64; const g=c.getContext('2d'); const r=g.createRadialGradient(32,32,0,32,32,32);
+    r.addColorStop(0,'rgba(255,240,200,1)'); r.addColorStop(.25,'rgba(255,180,80,.6)'); r.addColorStop(1,'rgba(255,120,30,0)'); g.fillStyle=r; g.fillRect(0,0,64,64); GLOWTEX=new THREE.CanvasTexture(c); }
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOWTEX,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true})); sp.position.y=y; sp.scale.setScalar(sz); o.add(sp);
+  const ph=Math.random()*9; R3.tick.push(t=>{ const k=1+.12*Math.sin(t*13+ph)+.08*Math.sin(t*7.3+ph*2); sp.scale.setScalar(sz*k); sp.material.opacity=.85*k; }); return sp; }
 function r3Props(){
   const S=R3.scene; R3.propObj=R3.propObj||{};
-  if(!R3.walls){ R3.walls=[]; for(const sd of [-1,1]){ const w=new THREE.Group(); w.visible=false; S.add(w); R3.walls.push(w);
-      r3Load(PROP3.rocks.url).then(g=>{ const a=r3Place(g,1.5); a.rotation.y=sd; a.scale.multiplyScalar(1.15); w.add(a); }).catch(()=>{}); } }
-  const on=G.props&&G.props.length&&G.phase==='fight'&&G.stage!=='terrasse';
-  R3.walls.forEach((w,i)=>{ w.visible=!!on; if(on) w.position.set(((i?G.xmax+40:G.xmin-40)-400)/61.6,0,0); });
+  // aux deux bouts : rochers sur la plage, canapés sur la terrasse
+  if(!R3.walls){ R3.walls={}; for(const [a,k,h] of [['plage','rocks',1.5],['terrasse','canape',.85]]){ R3.walls[a]=[];
+    for(const sd of [-1,1]){ const w=new THREE.Group(); w.visible=false; S.add(w); R3.walls[a].push(w);
+      r3Load(PROP3[k].url).then(g=>{ const o=r3Place(g,h); if(k==='rocks'){ o.rotation.y=sd; o.scale.multiplyScalar(1.15); } else o.rotation.y=sd*-1.2; w.add(o); }).catch(()=>{}); } } }
+  const on=G.props&&G.props.length&&G.phase==='fight';
+  for(const a in R3.walls) R3.walls[a].forEach((w,i)=>{ w.visible=!!on&&a===(G.stage==='terrasse'?'terrasse':'plage'); if(w.visible) w.position.set(((i?G.xmax+(a==='plage'?40:75):G.xmin-(a==='plage'?40:75))-400)/61.6,0,a==='plage'?0:-.3); });
   for(const id in R3.propObj) R3.propObj[id].visible=false;
   if(!on) return;
   for(const p of G.props){
@@ -2395,9 +2409,10 @@ function r3Props(){
         ['#ff4d6d','#ffffff','#3fb6ff','#ffffff','#ffd23d','#ffffff'].forEach((c,i)=>{ bg.fillStyle=c; bg.fillRect(i*256/6,0,256/6+1,128); });
         const tx=new THREE.CanvasTexture(bc); tx.encoding=THREE.sRGBEncoding;
         const b=new THREE.Mesh(new THREE.SphereGeometry(.3,20,14),new THREE.MeshStandardMaterial({map:tx,roughness:.35,envMapIntensity:.4})); b.position.y=.3; b.castShadow=true; o.add(b); o.userData.ball=b; }
-      else { const P3=PROP3[p.k]; r3Load(P3.url).then(g=>{ const a=r3Place(g,P3.h); a.rotation.y=P3.ry||0; o.add(a); }).catch(()=>{}); } }
+      else { const P3=PROP3[p.k]; r3Load(P3.url).then(g=>{ const a=r3Place(g,P3.h); a.rotation.y=P3.ry||0; o.add(a); if(P3.glow) o.userData.glow=r3Glow(o,P3.h*P3.glow,.9); }).catch(()=>{}); } }
     o.visible=true; o.position.set((p.x-400)/61.6,0,p.k==='ball'?.4:-.35);
     if(p.k==='ball') o.userData.ball.rotation.z=-p.rot; else o.rotation.z=-p.ang;
+    if(o.userData.glow) o.userData.glow.visible=Math.abs(p.ang)<.9;
   }
 }
 function r3Decor(){
