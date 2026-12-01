@@ -32,7 +32,7 @@ body{margin:0;background:var(--night);color:var(--ink);font-family:var(--body);o
   -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 [hidden]{display:none!important}
 .screen{display:none;height:100%}
-body[data-screen="home"] #home, body[data-screen="lobby"] #lobby, body[data-screen="settings"] #settings, body[data-screen="combos"] #combos{display:flex}
+body[data-screen="home"] #home, body[data-screen="lobby"] #lobby, body[data-screen="match"] #match, body[data-screen="settings"] #settings, body[data-screen="combos"] #combos{display:flex}
 body[data-screen="game"] #game{display:grid}
 
 #home,#lobby,#settings,#combos{align-items:flex-start;justify-content:center;overflow:auto;
@@ -305,7 +305,12 @@ h2{font-size:clamp(30px,7vw,46px)!important;color:#fff!important;-webkit-text-st
 .mode svg{grid-row:1 / 3;width:36px;height:36px;padding:5px;border-radius:50%;background:rgba(255,255,255,.2)}
 .mode b{font-size:clamp(14px,3.6vw,18px);line-height:1.1}
 .mode small{font-size:11px;line-height:1.2}
-.m-phones{grid-column:1 / -1;justify-self:center;width:min(100%,300px)}
+.m-match{background:linear-gradient(160deg,#7dff9a,#14a86a)}
+.radar{width:120px;height:120px;margin:8px auto;border-radius:50%;border:3px solid rgba(255,255,255,.5);position:relative;overflow:hidden;background:radial-gradient(circle,rgba(125,255,154,.25),rgba(20,168,106,.1))}
+.radar::before{content:'';position:absolute;inset:0;background:conic-gradient(from 0deg,rgba(125,255,154,.75),transparent 25%);animation:radar 1.6s linear infinite}
+.radar::after{content:'';position:absolute;inset:44%;border-radius:50%;background:#fff}
+@keyframes radar{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.radar::before{animation:none}}
 .mode::after{border-radius:999px}
 </style></head><body>
 
@@ -320,7 +325,8 @@ h2{font-size:clamp(30px,7vw,46px)!important;color:#fff!important;-webkit-text-st
       <div class="modes">
         <button class="mode m-solo" id="bSolo"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="14" r="8"/><path d="M10 42c0-9 6-15 14-15s14 6 14 15"/><path d="M33 7l6-3M36 13h6M33 19l6 3" class="ray"/></svg><b>1 joueur</b><small>Contre l’ordinateur</small></button>
         <button class="mode m-face" id="bLocal"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="13" cy="15" r="6"/><path d="M3 38c0-7 4-12 10-12s10 5 10 12"/><circle cx="35" cy="15" r="6"/><path d="M25 38c0-7 4-12 10-12s10 5 10 12"/><path d="M20 8l4 4 4-4" class="ray"/></svg><b>Face à face</b><small>Tablette posée à plat</small></button>
-        <button class="mode m-phones" id="bOnline"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="8" width="16" height="30" rx="3"/><rect x="28" y="8" width="16" height="30" rx="3"/><path d="M21 20h6M21 26h6" class="ray"/></svg><b>Deux téléphones</b><small>Chacun son écran</small></button>
+        <button class="mode m-phones" id="bOnline"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="8" width="16" height="30" rx="3"/><rect x="28" y="8" width="16" height="30" rx="3"/><path d="M21 20h6M21 26h6" class="ray"/></svg><b>Deux téléphones</b><small>Avec un ami, par code</small></button>
+        <button class="mode m-match" id="bMatch"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="18"/><path d="M6 24h36M24 6c-7 8-7 28 0 36M24 6c7 8 7 28 0 36" class="ray"/></svg><b>En ligne</b><small>Contre un joueur au hasard</small></button>
       </div>
       <div class="minis"><button class="mini" id="bCombos"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4l5 12 13 1-10 8 3 13-11-7-11 7 3-13-10-8 13-1z"/></svg>Combos</button><button class="mini" id="bSettings"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="7"/><path d="M24 4v7M24 37v7M4 24h7M37 24h7M10 10l5 5M33 33l5 5M38 10l-5 5M15 33l-5 5"/></svg>Paramètres</button><button class="mini" id="bInstallMenu" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6v24M14 21l10 10 10-10M8 40h32"/></svg>Installer</button></div>
     </div>
@@ -378,6 +384,17 @@ h2{font-size:clamp(30px,7vw,46px)!important;color:#fff!important;-webkit-text-st
     <div class="status" id="lobbyStatus"></div>
     <button class="link" id="bBack">Retour au menu</button>
     <p class="note">Un joueur crée la partie et affiche un QR code. L’autre touche « Scanner le QR code » (ou utilise l’appareil photo de son téléphone), et la partie démarre. Ce mode marche sur le site en ligne, pas dans l’aperçu de Claude.</p>
+  </div>
+</div>
+
+<div id="match" class="screen">
+  <div class="home-in">
+    <h2>En ligne</h2>
+    <div class="radar" aria-hidden="true"></div>
+    <div class="status" id="matchStatus" role="status"></div>
+    <div class="menu"><button class="big alt" id="bMatchRetry" hidden>Chercher encore</button></div>
+    <button class="link" id="bMatchBack">Annuler</button>
+    <p class="note">On cherche un autre joueur qui a touché « En ligne » en même temps que toi, n’importe où. Pour jouer avec un ami précis, utilise plutôt « Deux téléphones ».</p>
   </div>
 </div>
 
@@ -3059,6 +3076,7 @@ function doReq(a){
 }
 function goHome(note){
   if(G.net) leaveOnline();
+  if(MM.on){ MM.on=false; mmStop(); cleanupPeer(); }
   G.screen='home'; G.phase='select'; G.picks=[null,null]; G.P=[null,null];
   const n=$('#homeNote'); n.textContent=note||DEFAULT_NOTE; n.classList.toggle('warn',!!note);
 }
@@ -3070,6 +3088,45 @@ function startLocal(layout){ G.net=null; G.layout=layout; G.me=0; G.picks=[null,
 $('#bLocal').addEventListener('click',()=>startLocal('face'));
 $('#bSolo').addEventListener('click',()=>startLocal('solo'));
 $('#bOnline').addEventListener('click',()=>{ G.screen='lobby'; lobbyStatus(''); });
+// ---------- En ligne : trouver un adversaire au hasard ----------
+// Tous les joueurs qui cherchent se signalent sur un salon commun (sur les mêmes relais Internet).
+// Le plus petit identifiant propose un code de partie, l'autre accepte : le premier crée la partie, le second la rejoint.
+const MM={on:false,cls:[],id:'',seen:{},pend:null,done:false,iv:0,t0:0,silent:false};
+function matchStatus(html,fromLobby){ $('#matchStatus').innerHTML=html; if(fromLobby && /Impossible|n’arrivent|ne répond|Aucune partie/.test(html)) mmFail(html); }
+function mmPub(o){ MM.cls.forEach(c=>c.pub(TOPIC+'lobby',o)); }
+function mmStop(){ clearInterval(MM.iv); MM.cls.forEach(c=>c.end()); MM.cls=[]; MM.pend=null; }
+function mmFail(html){ mmStop(); MM.done=false; $('#matchStatus').innerHTML=html; $('#bMatchRetry').hidden=false; }
+function mmCount(){ const now=Date.now(); return Object.values(MM.seen).filter(t=>now-t<5000).length; }
+function mmTick(){
+  if(!MM.on || MM.done) return;
+  mmPub({t:'seek',id:MM.id});
+  if(MM.pend && Date.now()-MM.pend.t>3500) MM.pend=null;
+  const n=mmCount(), sec=Math.round((Date.now()-MM.t0)/1000);
+  $('#matchStatus').innerHTML=n?`Adversaire repéré, on se connecte…`:`Recherche d’un adversaire… <b>${sec} s</b><br><small>Personne d’autre ne cherche pour l’instant. Garde cet écran ouvert, ou dis à un ami de toucher « En ligne ».</small>`;
+}
+function mmMsg(m){
+  if(!MM.on || MM.done || !m || !m.id || m.id===MM.id) return;
+  if(m.t==='seek'){ MM.seen[m.id]=Date.now();
+    if(MM.id<m.id && !MM.pend){ MM.pend={to:m.id,code:randCode(),t:Date.now()}; mmPub({t:'prop',id:MM.id,to:m.id,code:MM.pend.code}); } return; }
+  if(m.to!==MM.id) return;
+  if(m.t==='prop' && m.id<MM.id){ MM.done=true; mmPub({t:'acc',id:MM.id,to:m.id,code:m.code}); mmPub({t:'acc',id:MM.id,to:m.id,code:m.code});
+    $('#matchStatus').innerHTML='Adversaire trouvé ! Connexion…';
+    setTimeout(()=>{ mmStop(); if(!MM.on) return; $('#code').value=m.code; join(); },1200); return; }
+  if(m.t==='acc' && MM.pend && MM.pend.to===m.id && MM.pend.code===m.code){ MM.done=true; const code=m.code;
+    $('#matchStatus').innerHTML='Adversaire trouvé ! Connexion…'; mmStop(); host(code); }
+}
+function matchStart(){
+  initAudio(); cleanupPeer(); mmStop(); G.screen='match';
+  Object.assign(MM,{on:true,done:false,seen:{},pend:null,t0:Date.now(),id:Date.now().toString(36)+Math.random().toString(36).slice(2,8)});
+  $('#bMatchRetry').hidden=true; $('#matchStatus').innerHTML='Connexion au salon…';
+  let tried=0;
+  BROKERS.forEach(url=>mqttClient(url).then(cl=>{ if(!MM.on||MM.done){ cl.end(); return; } MM.cls.push(cl); cl.sub(TOPIC+'lobby',mmMsg); if(MM.cls.length===1){ mmTick(); MM.iv=setInterval(mmTick,1500); } })
+    .catch(()=>{}).finally(()=>{ if(++tried===BROKERS.length && !MM.cls.length && MM.on) mmFail(SERVER_MSG); }));
+}
+function matchCancel(){ MM.on=false; mmStop(); cleanupPeer(); goHome(''); }
+$('#bMatch').addEventListener('click',matchStart);
+$('#bMatchRetry').addEventListener('click',matchStart);
+$('#bMatchBack').addEventListener('click',matchCancel);
 $('#bBack').addEventListener('click',()=>goHome(''));
 addEventListener('keydown',e=>{
   if(G.screen==='game' && G.phase==='fight' && (e.key==='Escape'||e.code==='Space') && !e.repeat){ e.preventDefault(); requestAct(G.paused?'resume':'pause'); return; }
@@ -3121,7 +3178,7 @@ function qrSvg(text,px){
 // ---------- Mode deux téléphones (PeerJS) ----------
 let peer=null, conn=null, sendT=0, connTimer=0;
 const PREFIX='duel-au-stade-';
-function lobbyStatus(html){ $('#lobbyStatus').innerHTML=html; }
+function lobbyStatus(html){ $('#lobbyStatus').innerHTML=html; if(MM.on && !MM.silent) matchStatus(html,true); }
 function loadPeer(){
   // Deux sources pour l'outil de connexion : si la première ne répond pas, on essaie l'autre
   const SRC=['https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'];
@@ -3244,10 +3301,11 @@ function useConn(c,role){
   c.on('close',()=>{ if(c===conn && G.net) goHome('L’autre joueur s’est déconnecté.'); });
   if(c.on && typeof c.on==='function') c.on('error',()=>{});
 }
-async function host(){
+async function host(fixed){
   cleanupPeer(); lobbyStatus('Préparation de la partie…');
-  const code=randCode(); hostCode=code; let shown=false;
+  const code=typeof fixed==='string'?fixed:randCode(); hostCode=code; let shown=false;
   const show=()=>{ if(shown||hostCode!==code) return; shown=true; clearTimeout(connTimer);
+    if(MM.on){ lobbyStatus('Adversaire trouvé ! Connexion…'); return; }
     const base=onSite ? location.origin+location.pathname : SITE;
     lobbyStatus(`L’autre joueur scanne ce QR code avec l’appareil photo de son téléphone :${qrSvg(base+'#join-'+code,210)}ou tape le code <b>${code}</b>On attend qu’il rejoigne…`); };
   clearTimeout(connTimer); connTimer=setTimeout(()=>{ if(!shown){ cleanupPeer(); lobbyStatus(SERVER_MSG); } },15000);
@@ -3329,7 +3387,7 @@ $('#scanPhoto').addEventListener('change',async e=>{
 });
 $('#code').addEventListener('keydown',e=>{ if(e.key==='Enter') join(); });
 function startOnline(role){
-  clearTimeout(connTimer);
+  clearTimeout(connTimer); MM.on=false; mmStop();
   G.net=role; G.layout='online'; G.me=role==='host'?0:1; G.picks=[null,null]; G.P=[null,null]; G.phase='select'; G.screen='game'; outbox=[];
 }
 function send(o){ if(conn && conn.open){ try{ conn.send(o); }catch(e){} } }
