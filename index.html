@@ -1600,7 +1600,7 @@ const PLAGE_FOND=new Image(); PLAGE_FOND.src='decors/plage_fond.jpg?v3';
     back(){
       // la photo de plage en fond (elle glisse un peu moins vite que la caméra), copies en miroir sur les côtés
       if(PLAGE_FOND.complete && PLAGE_FOND.naturalWidth){
-        const H=520, W=H*PLAGE_FOND.naturalWidth/PLAGE_FOND.naturalHeight, cx=400+(cam.x-400)*.85, top=125-H*.4825;
+        const H=520, W=H*PLAGE_FOND.naturalWidth/PLAGE_FOND.naturalHeight, cx=400, top=125-H*.4825;
         ctx.fillStyle=vgrad(ctx,STG.y0,top+4,['#1550d8','#1f6ae8']); ctx.fillRect(STG.x0,STG.y0,STG.w,top+4-STG.y0);
         ctx.fillStyle='#d9a56e'; ctx.fillRect(STG.x0,top+H-4,STG.w,STG.y0+STG.h-top-H+4);
         for(const k of [-1,0,1]){ ctx.save(); ctx.translate(cx+k*W,0); if(k) ctx.scale(-1,1); ctx.drawImage(PLAGE_FOND,-W/2,top,W,H); ctx.restore(); }
@@ -2436,7 +2436,12 @@ function r3PhotoBg(url,HV,K,IA,LOW){
 // Plage « photo » : la photo en fond, un sol invisible qui reçoit les ombres des persos et des objets
 function r3BeachPhoto(){
   const B=new THREE.Group(); B.visible=false; R3.scene.add(B); R3.beachPhoto=B;
-  B.add(r3PhotoBg('decors/plage_fond.jpg?v3',.5175,.75,2.0,.36));
+  // la photo est posée dans le monde, juste derrière les combattants (comme en 2D) : le sable et les objets restent bien alignés
+  const tex=new THREE.TextureLoader().load('decors/plage_fond.jpg?v3'); tex.encoding=THREE.sRGBEncoding; tex.anisotropy=4;
+  const Wm=1040/61.6, Hm=520/61.6, yTop=(262-(125-520*.4825))/61.6;
+  const mat=new THREE.MeshBasicMaterial({map:tex,toneMapped:false,fog:false});
+  for(const k of [-1,0,1]){ const m=new THREE.Mesh(new THREE.PlaneGeometry(Wm,Hm),mat); m.position.set(k*Wm,yTop-Hm/2,-.6); if(k) m.scale.x=-1; B.add(m); }
+  const sky=new THREE.Mesh(new THREE.PlaneGeometry(200,60),new THREE.MeshBasicMaterial({color:0x1550d8,toneMapped:false,fog:false})); sky.position.set(0,yTop+30-.05,-.7); B.add(sky);
   const fl=new THREE.Mesh(new THREE.PlaneGeometry(120,40),new THREE.ShadowMaterial({opacity:.28})); fl.rotation.x=-Math.PI/2; fl.position.z=6; fl.receiveShadow=true; B.add(fl);
 }
 function r3Terrace(){
