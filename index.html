@@ -175,6 +175,9 @@ h2{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(26px,6vw,
 .pad{display:grid;grid-template-columns:auto auto;grid-template-areas:"s j" "p k";gap:6px 10px;align-items:center;position:relative}
 .pad .btn.a-super{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;width:calc(var(--b)*.74);height:calc(var(--b)*.74);border-radius:50%;padding:0;font-size:clamp(9px,1.4vh,12px);background:linear-gradient(180deg,#ffe27a,#f0a20e);color:#4a2a00;font-weight:800;letter-spacing:.08em;box-shadow:0 0 14px rgba(255,200,60,.7)}
 .pad .btn.a-super[hidden]{display:none}
+.pad .btn.a-super:not(.ult){animation:ultpulse .35s ease-in-out infinite alternate}
+.pad .btn.a-super.ult{background:radial-gradient(circle,#fffbe0,#ffcf3d 55%,#ff7a00);animation:ultpulse .5s ease-in-out infinite alternate}
+@keyframes ultpulse{to{box-shadow:0 0 26px 6px rgba(255,210,60,.95)}}
 .pad .btn{--b:clamp(50px,8vh,64px);width:calc(var(--b)*1.25);height:var(--b);border-radius:999px;font-size:clamp(11px,1.8vh,14px)}
 .pad .a-slide{grid-area:s}.pad .a-punch{grid-area:p}.pad .a-kick{grid-area:k}.pad .a-jump{grid-area:j}
 .a-punch{background:#e0452c}.a-kick{background:#8a46d4}.a-dodge{background:#17a196}.a-slide{background:#e2861a}.a-jump{background:#2f7ce0}.a-taunt{background:#c93f8e}
@@ -435,7 +438,7 @@ const MOVES = {
   punch:{dur:300,hit:110,dmg:5,reach:135},
   kick:{dur:540,hit:270,dmg:10,reach:155},
   slide:{dur:620,hit:240,dmg:8,reach:175},
-  dodge:{dur:460}, jump:{dur:680}, hurt:{dur:260}, taunt:{dur:1100}, back:{dur:380}, super:{dur:1500}
+  dodge:{dur:460}, jump:{dur:680}, hurt:{dur:260}, taunt:{dur:1100}, back:{dur:380}, super:{dur:1500}, ultime:{dur:1700}
 };
 const CHARS = {
   boss:   {name:'Le Boss',      tag:'Costaud et classe',     tm:1.08,dm:1.25,speed:58,scale:1.12,special:'Lancer de veste',      sdmg:33,sdur:1300,shit:760,srel:480,pitch:.75,
@@ -583,7 +586,7 @@ const DODGE_MS={facile:3200,normal:2300,difficile:1600};
 
 // ---------- État ----------
 const G = {screen:'home', layout:'face', net:null, me:0, picks:[null,null], phase:'select', selT:0, mode:'intro', modeT:0, P:[null,null], sp:null, sa:null, winner:-1,
-  myst:[false,false], wins:[0,0], round:1, superUsed:[0,0], props:[], xmin:50, xmax:750, paused:false, stagePick:'hasard', stage:'stade', items:[], throws:[], itemT:7000};
+  myst:[false,false], wins:[0,0], round:1, superUsed:[0,0], superWin:[0,0], supT:[0,0], supCpu:0, props:[], xmin:50, xmax:750, paused:false, stagePick:'hasard', stage:'stade', items:[], throws:[], itemT:7000};
 let parts=[], floats=[], rings=[], bubbles=[], shake=0, now=0, last=0;
 const cam = {x:400, w:800};
 
@@ -775,7 +778,7 @@ function nextRound(){
   G.items=[]; G.throws=[]; G.itemT=6000+Math.random()*3000;
   cpu={next:now+1600,q:[],spDone:false,lastAtk:null};
   parts=[]; floats=[]; rings=[]; bubbles=[]; cam.x=400; cam.w=800;
-  setupProps();
+  setupProps(); setupSuper();
   lastVoT=-1e9; vo(pick(['p_start2','p_start3']),3,300);
   fx('sfx','go');
 }
@@ -793,7 +796,7 @@ function startMatch(){
   lastVoT=-1e9; G.introSaid=[0,0]; if(G.myst[0]||G.myst[1]) vo('p_mystere',3,250);
   musGapUntil=0; if(musTrack==='combat'&&ac){ musStop(); musTrack=null; }
   parts=[]; floats=[]; rings=[]; bubbles=[]; cam.x=400; cam.w=800;
-  setupProps();
+  setupProps(); setupSuper();
 }
 function syncPreview(){
   for(let i=0;i<2;i++){
@@ -826,7 +829,7 @@ function sim(dt){
         fx('float',(A.x+B.x)/2,GROUND-175,'FIGHT !','#ffc23d',58); fx('sfx','go'); fx('sfx','big'); fx('shake',10);
         if(long) vo(pick(['p_start1','p_start2','p_start3']),3,150); }
       break; }
-    case 'fight': updateFighter(A,B,dt); if(G.mode==='fight') updateFighter(B,A,dt); separate(); if(G.mode==='fight') updateItems(dt); updateProps(dt); break;
+    case 'fight': updateFighter(A,B,dt); if(G.mode==='fight') updateFighter(B,A,dt); separate(); if(G.mode==='fight'){ updateItems(dt); updateSuperWin(dt); } updateProps(dt); break;
     case 'special': A.walking=B.walking=false; if(G.modeT>=G.sp.win) beginSA(false); break;
     case 'sanim': updateSA(dt); break;
     case 'ko': A.walking=B.walking=false; physics(A,dt); physics(B,dt); A.t+=dt; B.t+=dt; updateProps(dt);
@@ -842,6 +845,7 @@ function physics(f,dt){
 function addEn(f,n){ const b=f.en; f.en=Math.min(100,f.en+n); if(b<100 && f.en>=100){ fx('sfx','full'); fx('float',f.x,GROUND-150*f.scale,'JAUGE PLEINE !','#ffc23d',20); } }
 function updateFighter(f,o,dt){
   if(f.ss>0) f.ss=Math.max(0,f.ss-dt);
+  updateUltime(f,o);
   if(f.state==='idle') f.dir = o.x>f.x ? 1 : -1;
   f.walking=false;
   if(f.state!=='idle'){
@@ -850,7 +854,7 @@ function updateFighter(f,o,dt){
     if(f.state==='combo'){ const C=CMB[f.cmb];
       if(C.dash && f.hitIdx===0 && Math.abs(o.x-f.x)>58) f.x=clampX(f.x+f.dir*C.dash/(C.hits[0]*f.tm)*dt);
       while(f.state==='combo' && f.hitIdx<C.hits.length && f.t>=C.hits[f.hitIdx]*f.tm){ f.hitIdx++; resolveCombo(f,o,C); if(G.mode!=='fight') return; } }
-    if(f.state!=='down' && f.state!=='win' && f.t>=f.dur){ if(f.state==='taunt') addEn(f,15); if(f.state==='super'){ f.ss=SUPER_T; fx('sfx','go'); fx('shake',10); } f.state='idle'; }
+    if(f.state!=='down' && f.state!=='win' && f.t>=f.dur){ if(f.state==='taunt') addEn(f,15); if(f.state==='super'){ f.ss=SUPER_T; f.ult=1; fx('sfx','go'); fx('shake',10); fx('float',f.x,GROUND-200*f.scale,'Coup ULTIME débloqué !','#fff3a0',22); } f.state='idle'; }
   } else if(G.layout!=='solo' || f.idx===0){
     // Joueur humain : il avance et recule avec le joystick
     const m=MV[f.idx]||0;
@@ -974,7 +978,7 @@ function press(i,a){
   if(a==='kick' && f.en>=100 && f.inputs.length===3 && f.inputs[0].a==='punch' && f.inputs[1].a==='punch' && now-f.inputs[0].t<1500){
     f.inputs=[]; f.hist=[]; startSpecial(f); return;
   }
-  if(a==='super'){ trySuper(f); return; }
+  if(a==='super'){ if(f.ss>0 && f.ult) tryUltime(f); else trySuper(f); return; }
   if(a!=='taunt'){ f.hist.push({a,t:now}); if(f.hist.length>4) f.hist.shift(); if(tryCombo(f)) return; }
   if(f.state!=='idle') return;
   if(a==='punch' && f.hold){
@@ -989,13 +993,40 @@ function press(i,a){
   } else fx('sfx',a==='jump'?'jump':a==='slide'?'slide':a==='dodge'?'dodge':'whoosh');
 }
 // Transformation SUPER : une seule fois par partie, 12 secondes plus fort, plus rapide et plus solide
-const SUPER_T=12000;
+const SUPER_T=12000, SUPER_WIN=4000;
+// La transformation n'est possible que pendant une courte fenêtre qui s'ouvre au hasard pendant la manche (4 s), puis disparaît
+function setupSuper(){ G.superWin=[0,0]; G.supT=[0,1].map(()=>9000+Math.random()*26000); G.supCpu=0; }
+function updateSuperWin(dt){
+  for(const i of [0,1]){ const f=G.P[i]; if(!f) continue;
+    if(G.superWin[i]>0){ G.superWin[i]=Math.max(0,G.superWin[i]-dt); if(!G.superWin[i] && !G.superUsed[i]) fx('float',f.x,GROUND-185*f.scale,'Trop tard…','#cfc8ff',20); continue; }
+    if(G.superUsed[i] || G.supT[i]<=0) continue;
+    G.supT[i]-=dt; if(G.supT[i]<=0){ G.superWin[i]=SUPER_WIN; fx('sfx','pickup'); fx('float',f.x,GROUND-185*f.scale,'SUPER disponible ! Vite !','#ffd23d',24);
+      if(G.layout==='solo' && i===1) G.supCpu=300+Math.random()*({easy:5200,normal:2600,hard:1200}[SET.cpu]||2600); }
+  }
+  if(G.supCpu>0){ G.supCpu-=dt; if(G.supCpu<=0 && G.superWin[1]>0){ press(1,'super'); if(!G.superUsed[1]) G.supCpu=150; } }
+}
 function trySuper(f){
-  if(G.superUsed[f.idx] || f.state!=='idle' || G.mode!=='fight') return;
-  G.superUsed[f.idx]=1; f.state='super'; f.t=0; f.dur=MOVES.super.dur; f.hitDone=true; f.hist=[]; f.inputs=[];
+  if(G.superUsed[f.idx] || !(G.superWin&&G.superWin[f.idx]>0) || f.state!=='idle' || G.mode!=='fight') return;
+  G.superUsed[f.idx]=1; G.superWin[f.idx]=0; f.state='super'; f.t=0; f.dur=MOVES.super.dur; f.hitDone=true; f.hist=[]; f.inputs=[];
   fx('sfx','full'); fx('sfx','big'); fx('shake',16); fx('burst',f.x,GROUND-80*f.scale,40,'star',0);
   fx('float',f.x,GROUND-185*f.scale,'SUPER '+CHARS[f.cid].name.toUpperCase()+' !','#ffd23d',36);
   fx('say',CHARS[f.cid].female?'Aaaaah ! Pouvoir maximum !':'Haaaaa ! Pouvoir maximum !',Math.max(.5,Math.min(1.7,(CHARS[f.cid].pitch||1)*(CHARS[f.cid].female?1.15:.95))));
+}
+// Coup ULTIME : débloqué par la transformation SUPER (une fois). Un rayon d'énergie qui traverse l'écran : impossible à esquiver.
+const ULT_FIRE=.42, ULT_HIT=.5;
+function tryUltime(f){
+  if(!f.ult || f.state!=='idle' || G.mode!=='fight') return;
+  f.ult=0; f.state='ultime'; f.t=0; f.dur=MOVES.ultime.dur; f.hitDone=false; f.hist=[]; f.inputs=[];
+  fx('sfx','full'); fx('shake',10); fx('float',f.x,GROUND-190*f.scale,'COUP ULTIME !','#fff3a0',38);
+  fx('say',CHARS[f.cid].female?'Prends ça !':'Rayon ultime !',Math.max(.5,Math.min(1.7,(CHARS[f.cid].pitch||1))));
+}
+function updateUltime(f,o){
+  if(f.state!=='ultime') return; const k=f.t/f.dur;
+  if(!f.ultFired && k>=ULT_FIRE){ f.ultFired=true; fx('sfx','big'); fx('shake',22); }
+  if(!f.hitDone && k>=ULT_HIT){ f.hitDone=true;
+    // imparable : peu importe la distance, l'esquive ou la garde
+    if(o.state!=='down' && o.hp>0){ if(o.state==='super'){ o.state='idle'; } hit(f,o,26,true,720); fx('burst',o.x,GROUND-90*o.scale,40,'star',0); } }
+  if(k<ULT_FIRE) f.ultFired=false;
 }
 function avoids(d,m){
   if(d.state==='super') return true;
@@ -1093,7 +1124,7 @@ function cpuTick(){
   if(h && Math.abs(h.x-me.x)<44){ press(1,'jump'); return; }
   if(me.hold){ press(1,'punch'); return; }
   if(me.en>=100){ cpu.q=[{a:'punch',at:now},{a:'punch',at:now+L.gap},{a:'kick',at:now+2*L.gap}]; return; }
-  if(!G.superUsed[1] && me.hp<me.max*.55 && Math.random()<.3){ press(1,'super'); return; }
+  if(me.ss>0 && me.ult && me.state==='idle' && Math.random()<.25){ press(1,'super'); return; }
   if(dist<118 && Math.random()<L.atk*.35){ const CL=combosFor(me.cid), C=CL[Math.random()*CL.length|0]; cpu.q=C.seq.map((a,i)=>({a,at:now+i*Math.min(L.gap,180)})); return; }
   if(dist<108 && Math.random()<L.atk){ const r=Math.random(); press(1,r<.5?'punch':r<.82?'kick':'slide'); return; }
   if(Math.random()<.05 && me.hp>op.hp) press(1,'taunt');
@@ -1576,12 +1607,12 @@ const PLAGE_FOND=new Image(); PLAGE_FOND.src='decors/plage_fond.jpg?v2';
         // reflets du soleil qui scintillent sur la mer
         const sx=cx-W/2+W*.503, ph=now/500; ctx.save(); ctx.globalCompositeOperation='lighter'; ctx.fillStyle='rgba(255,220,150,.35)';
         for(let i=0;i<9;i++) ctx.fillRect(sx-9+Math.sin(ph+i*1.7)*7,top+H*.5+i*H*.017,18-i,1.6); ctx.restore();
-      } else if(bakeOk('plage')) ctx.drawImage(BAKE.plage,STG.x0,-420,1600,760); else { o.back(); return; }
+      } else { ctx.fillStyle=vgrad(ctx,STG.y0,262,['#3f63c8','#ff9a4a','#2fa8c8','#e8b27a']); ctx.fillRect(STG.x0,STG.y0,STG.w,STG.h); }
       const ph=now/600;
       ctx.strokeStyle='rgba(60,40,70,.8)'; ctx.lineWidth=1.4;
       for(let i=0;i<4;i++){ const t=now/1000*(.05+.02*i)+i*1.7, x=-200+((t*300+i*400)%1700), y=-10+i*14+Math.sin(t*3)*6, w=Math.sin(now/120+i)*3;
         ctx.beginPath(); ctx.moveTo(x-7,y-w); ctx.quadraticCurveTo(x-3,y-4,x,y); ctx.quadraticCurveTo(x+3,y-4,x+7,y-w); ctx.stroke(); } },
-    front(){ if(!bakeOk('plage') && !PLAGE_FOND.naturalWidth) o.front&&o.front(); } }; }; }
+    front(){} }; }; }
 // Objets qu'on touche, en 2D (mêmes règles que la 3D)
 function drawBakeSprite(k,x,ang){ const F=BAKE_META.F[k]; if(!F||!bakeOk('obj')) return;
   ctx.save(); ctx.translate(x,GROUND); if(ang) ctx.rotate(ang); ctx.drawImage(BAKE.obj,F[0],F[1],F[2],F[3],-F[4]/2,-F[5]/2,F[2]/2,F[3]/2); ctx.restore(); }
@@ -2380,26 +2411,36 @@ function r3Scene(){
   const cam=new THREE.PerspectiveCamera(30,1,.1,1400);
   // tout ce qui précède (sauf les lumières) forme l'arène « plage »
   const beach=new THREE.Group(); for(const o of [...S.children]) if(!o.isLight && o!==sun.target) beach.add(o); S.add(beach);
-  Object.assign(R3,{R,scene:S,cam,sun,seaU,cv3,tick,decor:D,sandY,hemi,rim,beach,beachFog:S.fog,arena:'plage'});
+  Object.assign(R3,{R,scene:S,cam,sun,seaU,cv3,tick,decor:D,sandY,hemi,rim,beach,beachFog:S.fog,arena:''});
   r3Decor();
-  r3Terrace();
+  r3Terrace(); r3BeachPhoto();
 }
 // Arène « terrasse au coucher de soleil » : l'image en fond, plein écran (la piscine ondule), une terrasse en dalles et la pergola
-function r3Terrace(){
-  const T=new THREE.Group(); T.visible=false; R3.scene.add(T); R3.terrace=T;
-  const tex=new THREE.TextureLoader().load('decors/terrasse_fond.jpg'); tex.wrapS=THREE.MirroredRepeatWrapping; tex.wrapT=THREE.ClampToEdgeWrapping; tex.minFilter=THREE.LinearFilter;
+// Photo en fond plein écran : l'horizon (HV, compté depuis le bas) au milieu de l'écran, l'eau (entre LOW et HV) ondule
+function r3PhotoBg(url,HV,K,IA,LOW){
+  const tex=new THREE.TextureLoader().load(url); tex.wrapS=THREE.MirroredRepeatWrapping; tex.wrapT=THREE.ClampToEdgeWrapping; tex.minFilter=THREE.LinearFilter;
   const U={map:{value:tex},t:R3.seaU.t,asp:{value:2},cx:{value:0},flip:{value:0}};
   const bg=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:U,depthTest:false,depthWrite:false,fog:false,
     vertexShader:'varying vec2 sv; void main(){ sv=position.xy*.5+.5; gl_Position=vec4(position.xy,.9999,1.); }',
     fragmentShader:'uniform sampler2D map; uniform float t,asp,cx,flip; varying vec2 sv; void main(){ vec2 s=sv; if(flip>.5) s=1.-s;'+
-      'const float K=.82, HV=.499, IA=2.3285; float hw=.5*K*asp/IA; float c=clamp(.5+cx*.011,hw,1.-hw);'+
+      'const float K='+K.toFixed(4)+', HV='+HV.toFixed(4)+', IA='+IA.toFixed(4)+'; float hw=.5*K*asp/IA; float c=clamp(.5+cx*.011,hw,1.-hw);'+
       'vec2 uv=vec2(c+(s.x-.5)*K*asp/IA, HV+(s.y-.5)*K);'+
-      'float pool=smoothstep(HV,HV-.03,uv.y)*step(.1,uv.y);'+
+      'float pool=smoothstep(HV,HV-.03,uv.y)*smoothstep('+(LOW-.02).toFixed(3)+','+(LOW+.03).toFixed(3)+',uv.y);'+
       'uv.x+=pool*(sin(uv.y*700.+t*2.2)*.0016+sin(uv.y*230.-t*1.3)*.0012); uv.y+=pool*sin(uv.x*90.+t*1.7)*.0012;'+
       'vec3 col=texture2D(map,uv).rgb;'+
       'col+=pool*vec3(1.,.8,.5)*smoothstep(.6,1.,sin(uv.x*500.+uv.y*900.+t*3.)*sin(uv.y*350.-t*2.))*.08;'+
       'gl_FragColor=vec4(col,1.); }'}));
-  bg.frustumCulled=false; bg.renderOrder=-10; T.add(bg); R3.bgU=U;
+  bg.frustumCulled=false; bg.renderOrder=-10; (R3.bgUs=R3.bgUs||[]).push(U); return bg;
+}
+// Plage « photo » : la photo en fond, un sol invisible qui reçoit les ombres des persos et des objets
+function r3BeachPhoto(){
+  const B=new THREE.Group(); B.visible=false; R3.scene.add(B); R3.beachPhoto=B;
+  B.add(r3PhotoBg('decors/plage_fond.jpg?v2',.5175,.75,2.0,.36));
+  const fl=new THREE.Mesh(new THREE.PlaneGeometry(120,40),new THREE.ShadowMaterial({opacity:.28})); fl.rotation.x=-Math.PI/2; fl.position.z=6; fl.receiveShadow=true; B.add(fl);
+}
+function r3Terrace(){
+  const T=new THREE.Group(); T.visible=false; R3.scene.add(T); R3.terrace=T;
+  T.add(r3PhotoBg('decors/terrasse_fond.jpg',.499,.82,2.3285,.1));
   // dalles
   const c=document.createElement('canvas'); c.width=c.height=512; const g=c.getContext('2d');
   for(let i=0;i<4;i++) for(let j=0;j<4;j++){ const v=150+Math.random()*25|0; g.fillStyle=`rgb(${v},${v*.78|0},${v*.66|0})`; g.fillRect(i*128,j*128,128,128);
@@ -2445,11 +2486,12 @@ function r3Place(g,h){ const o=g.scene.clone(true), box=new THREE.Box3().setFrom
   const grp=new THREE.Group(); grp.add(o); return grp; }
 function r3Arena(){
   const a=G.stage==='terrasse'&&R3.terrace?'terrasse':'plage'; if(a===R3.arena) return; R3.arena=a;
-  const t=a==='terrasse'; R3.beach.visible=!t; R3.terrace.visible=t; R3.decor.visible=!t; R3.scene.fog=t?null:R3.beachFog;
-  R3.hemi.color.set(t?0xffb070:0xffe2c8); R3.hemi.groundColor.set(t?0x5a3020:0xc8a070); R3.hemi.intensity=t?.6:.5;
-  R3.sun.color.set(t?0xffa860:0xffd9b0); R3.sun.intensity=t?1.25:1.35;
-  R3.rim.color.set(t?0xff7a30:0xffa0b8); R3.rim.intensity=t?1.1:.65;
-  R3.R.toneMappingExposure=t?.98:1.05;
+  // la plage utilise maintenant la photo (l'ancienne plage 3D, avec ses palmiers, n'est plus affichée)
+  const t=a==='terrasse'; R3.beach.visible=false; R3.beachPhoto.visible=!t; R3.terrace.visible=t; R3.decor.visible=false; R3.scene.fog=null;
+  R3.hemi.color.set(t?0xffb070:0xffe6cc); R3.hemi.groundColor.set(t?0x5a3020:0xd0a070); R3.hemi.intensity=t?.6:.6;
+  R3.sun.color.set(t?0xffa860:0xffcf98); R3.sun.intensity=t?1.25:1.4;
+  R3.rim.color.set(t?0xff7a30:0xff9a60); R3.rim.intensity=t?1.1:.9;
+  R3.R.toneMappingExposure=t?.98:1.0;
 }
 // Objets qu'on peut toucher : ils suivent G.props (position, inclinaison)
 const PROP3={surf:{url:'decors/surf.glb',h:2.1,ry:.4},parasol:{url:'decors/parasol.glb',h:2.5,ry:-.25},rocks:{url:'decors/rochers.glb',h:1.5},
@@ -2557,7 +2599,7 @@ function r3Render(dt){
     const Cx=(v.w/2-v.ox-400*v.s)/f, Cy=(v.oy+GROUND*v.s-v.h/2)/f;
     cam.fov=fov; cam.aspect=v.w/v.h; cam.position.set(Cx,Cy,D);
     cam.up.set(0,v.flip?-1:1,0); cam.lookAt(Cx,Cy,0); cam.updateProjectionMatrix();
-    if(R3.bgU){ R3.bgU.asp.value=v.w/v.h; R3.bgU.cx.value=Cx; R3.bgU.flip.value=v.flip?1:0; }
+    if(R3.bgUs) for(const U of R3.bgUs){ U.asp.value=v.w/v.h; U.cx.value=Cx; U.flip.value=v.flip?1:0; }
     const y0=v.flip? h-v.h : 0;
     R.setViewport(0,v.flip?h-v.h:(v.top||0),v.w,v.h); R.setScissor(0,v.flip?h-v.h:(v.top||0),v.w,v.h);
     R.render(S,cam);
@@ -2576,6 +2618,7 @@ function drawFighter(f){
   const L=LOOK[f.cid];
   let st=f.state, k=f.dur?Math.min(1,f.t/f.dur):0, dx=0, y=0, off=false, flip=false, alpha=1;
   if(st==='super') st=f.cid==='kaden'?'skill1':'flex';
+  else if(st==='ultime'){ if(k<ULT_FIRE){ st=f.cid==='kaden'?'skill1':'flex'; k=k/ULT_FIRE; } else if(f.cid==='kaden'){ st='skill2'; k=Math.min(1,(k-ULT_FIRE)/(1-ULT_FIRE)*1.3); } else { st='punch'; k=.5; } }
   if(G.mode==='sanim' && G.sa && G.P[G.sa.a]===f){ const p=saPose(f); st=p.st; k=p.k; dx=p.dx; y=p.y; off=!!p.jacketOff; flip=!!p.flip; if(p.alpha!=null) alpha=p.alpha; }
   if(alpha<=.01) return;
   const J=joints(f,st,k); dx+=J.dx; y+=J.y;
@@ -2614,6 +2657,31 @@ function drawJacket(x,y,rot,sc){
   ctx.restore();
 }
 // Onde d'énergie de Kaden : une boule d'énergie bleue et dorée qui grossit en avançant
+// « SUPER ! » qui clignote au-dessus du perso pendant la fenêtre, avec une barre qui se vide
+function drawSuperHint(f,now){
+  const w=G.superWin&&G.superWin[f.idx]; if(!w || G.superUsed[f.idx]) return; const S=f.scale||1, x=f.x, y=GROUND-175*S, k=w/SUPER_WIN;
+  ctx.save(); ctx.globalAlpha=.65+.35*Math.sin(now/70); ctx.font='bold '+Math.round(17*S)+'px Bungee, Rubik, sans-serif'; ctx.textAlign='center';
+  ctx.lineWidth=4; ctx.strokeStyle='#4a2a00'; ctx.strokeText('SUPER !',x,y); ctx.fillStyle='#ffd23d'; ctx.fillText('SUPER !',x,y);
+  ctx.globalAlpha=1; ctx.fillStyle='rgba(0,0,0,.45)'; ctx.fillRect(x-28*S,y+5*S,56*S,5*S); ctx.fillStyle=k>.35?'#ffd23d':'#ff5a5a'; ctx.fillRect(x-28*S,y+5*S,56*S*k,5*S);
+  ctx.restore();
+}
+// Rayon du coup ULTIME : boule qui se charge dans les mains, puis rayon doré jusqu'au bord de l'arène
+function drawUltBeam(f,now){
+  if(f.state!=='ultime') return; const k=f.t/f.dur, S=f.scale||1, hx=f.x+f.dir*38*S, hy=GROUND-98*S;
+  ctx.save(); ctx.globalCompositeOperation='lighter';
+  const ch=Math.min(1,k/ULT_FIRE), r=(10+26*ch)*S*(1+.1*Math.sin(now/40));
+  const g=ctx.createRadialGradient(hx,hy,0,hx,hy,r*1.8); g.addColorStop(0,'rgba(255,255,255,1)'); g.addColorStop(.35,'rgba(255,230,120,.9)'); g.addColorStop(1,'rgba(255,160,0,0)');
+  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(hx,hy,r*1.8,0,Math.PI*2); ctx.fill();
+  if(k<ULT_FIRE){ ctx.strokeStyle='rgba(255,240,180,.7)'; ctx.lineWidth=2*S; for(let i=0;i<6;i++){ const a=now/90+i, d=r*3*(1-((now/300+i/6)%1)); ctx.beginPath(); ctx.moveTo(hx+Math.cos(a)*d,hy+Math.sin(a)*d); ctx.lineTo(hx+Math.cos(a)*(d+8*S),hy+Math.sin(a)*(d+8*S)); ctx.stroke(); } }
+  else { const fade=k>.85?(1-k)/.15:1, L=(f.dir>0?(G.xmax||750)+400-hx:hx-((G.xmin||50)-400)), w=(26+6*Math.sin(now/30))*S*fade;
+    ctx.translate(hx,hy); if(f.dir<0) ctx.scale(-1,1);
+    for(const [ww,c] of [[w*1.7,'rgba(255,150,0,.35)'],[w,'rgba(255,215,80,.8)'],[w*.45,'rgba(255,255,240,1)']]){
+      const lg=ctx.createLinearGradient(0,-ww,0,ww); lg.addColorStop(0,'rgba(255,200,60,0)'); lg.addColorStop(.5,c); lg.addColorStop(1,'rgba(255,200,60,0)');
+      ctx.fillStyle=lg; ctx.beginPath(); ctx.moveTo(0,-ww*.6); ctx.lineTo(L,-ww); ctx.lineTo(L,ww); ctx.lineTo(0,ww*.6); ctx.fill(); }
+    ctx.strokeStyle='rgba(255,255,255,.7)'; ctx.lineWidth=1.5*S;
+    for(let i=0;i<5;i++){ const y=Math.sin(now/25+i*2)*w*.7; ctx.beginPath(); ctx.moveTo(0,y); for(let x=0;x<L;x+=40) ctx.lineTo(x,y+Math.sin(x/30+now/20+i)*4*S); ctx.stroke(); } }
+  ctx.restore();
+}
 // Aura dorée de la transformation SUPER : flammes qui montent, étincelles, éclairs
 function drawAura(f,now){
   const tr=f.state==='super', on=f.ss>0||tr; if(!on) return;
@@ -2785,6 +2853,7 @@ function scene(S,base,w,h,jx,jy){
   if(!R3.use) for(const f of F) drawAura(f,now);
   order.forEach(drawFighter);
   if(R3.use) for(const f of F) drawAura(f,now);
+  for(const f of F){ drawUltBeam(f,now); drawSuperHint(f,now); }
   for(const f of F) drawShield(f,now);
   for(const t of G.throws){ if(t.k==='fruit') drawFruit(t.x,t.y,t.f,t.rot,true); else drawBall(t.x,t.y,t.rot,true); }
   const pr=projectile();
@@ -3035,7 +3104,8 @@ function updatePanel(slot){
   slot.hp.style.width=(f.hp/f.max*100)+'%'; slot.hp.style.background=f.hp/f.max>.3?'var(--hp)':'var(--hplow)';
   setOnce(slot.key,'hpn',f.hp,()=>{ slot.hpn.textContent=f.hp; });
   slot.en.style.width=f.en+'%';
-  if(slot.btns.super) slot.btns.super.hidden=!!(G.superUsed&&G.superUsed[i]);
+  if(slot.btns.super){ const canU=f.ss>0&&f.ult, b=slot.btns.super; b.hidden=!canU && !(G.superWin&&G.superWin[i]>0 && !G.superUsed[i]);
+    if(b.dataset.u!==String(canU)){ b.dataset.u=String(canU); b.firstChild.textContent=canU?'ULTIME':'SUPER'; b.classList.toggle('ult',canU); } }
   const full=f.en>=100; slot.enBar.classList.toggle('full',full); slot.ready.hidden=!full; slot.holdTag.hidden=!f.hold;
   const fight=G.phase==='fight';
   const showCombo=fight && G.mode==='special' && G.sp && G.sp.d===i;
@@ -3456,13 +3526,13 @@ function onData(m){
 }
 function snapshot(){
   return {ty:'s',wn:G.wins,rd:G.round,my:G.myst,pz:G.paused?1:0,ph:G.phase,mode:G.mode,mt:Math.round(G.modeT),pk:G.picks,w:G.winner,st:G.stage,sk:G.stagePick,
-    su:G.superUsed, sp:G.sp?[G.sp.a,G.sp.prog,G.sp.win]:null, sa:G.sa?[G.sa.a,Math.round(G.sa.t),G.sa.dodged?1:0,G.sa.hit?1:0]:null,
-    f:G.P.map(f=>f?[Math.round(f.x*10)/10,f.dir,f.state,Math.round(f.t),Math.round(f.dur),f.hp,f.en,Math.round(f.flash*100)/100,f.walking?1:0,f.cid,f.hold,f.max,f.cmb,Math.round(f.ss||0)]:null),
+    su:G.superUsed, sw:G.superWin, sp:G.sp?[G.sp.a,G.sp.prog,G.sp.win]:null, sa:G.sa?[G.sa.a,Math.round(G.sa.t),G.sa.dodged?1:0,G.sa.hit?1:0]:null,
+    f:G.P.map(f=>f?[Math.round(f.x*10)/10,f.dir,f.state,Math.round(f.t),Math.round(f.dur),f.hp,f.en,Math.round(f.flash*100)/100,f.walking?1:0,f.cid,f.hold,f.max,f.cmb,Math.round(f.ss||0),f.ult?1:0]:null),
     it:G.items.map(i=>[i.k,Math.round(i.x),Math.round(i.y),i.f|0]), th:G.throws.map(t=>[Math.round(t.x),Math.round(t.y),Math.round(t.rot*10)/10,t.k==='fruit'?t.f:-1]),
     fx:outbox.splice(0)};
 }
 function applySnap(m){
-  G.wins=m.wn||[0,0]; G.round=m.rd||1; G.superUsed=m.su||[0,0]; G.myst=m.my||[false,false]; G.paused=!!m.pz; G.phase=m.ph; G.mode=m.mode; G.modeT=m.mt; G.picks=m.pk; G.winner=m.w;
+  G.wins=m.wn||[0,0]; G.round=m.rd||1; G.superUsed=m.su||[0,0]; G.superWin=m.sw||[0,0]; G.myst=m.my||[false,false]; G.paused=!!m.pz; G.phase=m.ph; G.mode=m.mode; G.modeT=m.mt; G.picks=m.pk; G.winner=m.w;
   if(STAGE_INFO[m.st]) G.stage=m.st; if(STAGE_INFO[m.sk]) G.stagePick=m.sk;
   G.sp=m.sp?{a:m.sp[0],d:1-m.sp[0],prog:m.sp[1],win:m.sp[2]}:null;
   G.sa=m.sa?{a:m.sa[0],d:1-m.sa[0],t:m.sa[1],dodged:!!m.sa[2],hit:!!m.sa[3]}:null;
@@ -3472,7 +3542,7 @@ function applySnap(m){
     let f=G.P[i];
     if(!f || f.cid!==d[9]){ f=G.P[i]=makeFighter(i,d[9]); f.x=d[0]; }
     f.tx=d[0]; if(Math.abs(f.tx-f.x)>120) f.x=f.tx;
-    f.dir=d[1]; f.state=d[2]; f.t=d[3]; f.dur=d[4]; f.hp=d[5]; f.en=d[6]; f.flash=d[7]; f.walking=!!d[8]; f.hold=d[10]||null; f.max=d[11]||130; f.cmb=d[12]||null; f.ss=d[13]||0;
+    f.dir=d[1]; f.state=d[2]; f.t=d[3]; f.dur=d[4]; f.hp=d[5]; f.en=d[6]; f.flash=d[7]; f.walking=!!d[8]; f.hold=d[10]||null; f.max=d[11]||130; f.cmb=d[12]||null; f.ss=d[13]||0; f.ult=d[14]||0;
   }
   G.items=(m.it||[]).map(a=>({k:a[0],x:a[1],y:a[2],f:a[3]|0}));
   G.throws=(m.th||[]).map(a=>({x:a[0],y:a[1],rot:a[2],k:a[3]>=0?'fruit':'ball',f:Math.max(0,a[3]|0)}));
